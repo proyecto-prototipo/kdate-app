@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,7 +13,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -45,16 +49,15 @@ const messages = [
   },
 ];
 
-const quickReplies = [
-  "Estoy en camino",
-  "Llego en 10 min",
-  "Confirmado ✨",
-];
+const quickReplies = ["Estoy en camino", "Llego en 10 min", "Confirmado ✨"];
 
 export default function CompanionChatScreen() {
   const insets = useSafeAreaInsets();
 
   const [message, setMessage] = useState("");
+  const [chatMessages, setChatMessages] = useState(messages);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [showTools, setShowTools] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const translateAnim = useRef(new Animated.Value(24)).current;
@@ -88,13 +91,74 @@ export default function CompanionChatScreen() {
     ]).start();
   }, [fadeAnim, translateAnim, ctaScale, composerTranslate]);
 
+  useEffect(() => {
+    const keyboardShow = Keyboard.addListener("keyboardDidShow", () => {
+      setKeyboardVisible(true);
+    });
+
+    const keyboardHide = Keyboard.addListener("keyboardDidHide", () => {
+      setKeyboardVisible(false);
+    });
+
+    return () => {
+      keyboardShow.remove();
+      keyboardHide.remove();
+    };
+  }, []);
+
+  function getCurrentTime() {
+    return new Date().toLocaleTimeString("es-PE", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
   function handleSend() {
     if (!message.trim()) return;
+
+    const newMessage = {
+      id: String(Date.now()),
+      type: "sent",
+      text: message.trim(),
+      time: getCurrentTime(),
+    };
+
+    setChatMessages((prev) => [...prev, newMessage]);
     setMessage("");
+    setShowTools(false);
   }
 
   function handleStartCheckIn() {
     router.push("/companion/date-active");
+  }
+
+  function handleSendLocation() {
+    const locationMessage = {
+      id: String(Date.now()),
+      type: "sent",
+      text: "📍 Te comparto mi ubicación actual: estoy cerca del punto acordado.",
+      time: getCurrentTime(),
+    };
+
+    setChatMessages((prev) => [...prev, locationMessage]);
+    setShowTools(false);
+  }
+
+  function handleSendQuickReply(reply: string) {
+    const quickMessage = {
+      id: String(Date.now()),
+      type: "sent",
+      text: reply,
+      time: getCurrentTime(),
+    };
+
+    setChatMessages((prev) => [...prev, quickMessage]);
+    setShowTools(false);
+  }
+
+  function handleSupportMessage() {
+    setMessage("Tengo una consulta sobre los detalles de la cita.");
+    setShowTools(false);
   }
 
   return (
@@ -172,7 +236,11 @@ export default function CompanionChatScreen() {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[
                 styles.scrollContent,
-                { paddingBottom: insets.bottom + 18 },
+                {
+                  paddingBottom: keyboardVisible
+                    ? insets.bottom + 96
+                    : insets.bottom + 120,
+                },
               ]}
             >
               <View style={styles.dateCard}>
@@ -190,11 +258,7 @@ export default function CompanionChatScreen() {
                     <Text style={styles.dateTitle}>Cena gourmet</Text>
 
                     <View style={styles.paymentBadge}>
-                      <Ionicons
-                        name="lock-closed"
-                        size={10}
-                        color="#10B981"
-                      />
+                      <Ionicons name="lock-closed" size={10} color="#10B981" />
                       <Text style={styles.paymentBadgeText}>Pago seguro</Text>
                     </View>
                   </View>
@@ -226,9 +290,7 @@ export default function CompanionChatScreen() {
                         size={14}
                         color="#FFFFFF"
                       />
-                      <Text style={styles.ctaBadgeText}>
-                        GESTIÓN DE CITA
-                      </Text>
+                      <Text style={styles.ctaBadgeText}>GESTIÓN DE CITA</Text>
                     </View>
 
                     <Text style={styles.ctaStatus}>En espera</Text>
@@ -242,7 +304,10 @@ export default function CompanionChatScreen() {
                   </Text>
 
                   <View style={styles.actionGrid}>
-                    <PressableScale onPress={handleStartCheckIn} style={{ flex: 1 }}>
+                    <PressableScale
+                      onPress={handleStartCheckIn}
+                      style={{ flex: 1 }}
+                    >
                       <LinearGradient
                         colors={["#5E73F2", "#E85CA8"]}
                         start={{ x: 0, y: 0 }}
@@ -260,7 +325,10 @@ export default function CompanionChatScreen() {
                       </LinearGradient>
                     </PressableScale>
 
-                    <PressableScale onPress={() => {}} style={{ flex: 1 }}>
+                    <PressableScale
+                      onPress={handleSendLocation}
+                      style={{ flex: 1 }}
+                    >
                       <View style={styles.secondaryAction}>
                         <Ionicons
                           name="location-outline"
@@ -284,7 +352,7 @@ export default function CompanionChatScreen() {
                 {quickReplies.map((reply) => (
                   <PressableScale
                     key={reply}
-                    onPress={() => setMessage(reply)}
+                    onPress={() => handleSendQuickReply(reply)}
                   >
                     <View style={styles.quickReply}>
                       <Text style={styles.quickReplyText}>{reply}</Text>
@@ -294,7 +362,7 @@ export default function CompanionChatScreen() {
               </View>
 
               <View style={styles.messagesBlock}>
-                {messages.map((item, index) => (
+                {chatMessages.map((item, index) => (
                   <ChatBubble key={item.id} item={item} delay={index * 120} />
                 ))}
               </View>
@@ -304,15 +372,67 @@ export default function CompanionChatScreen() {
               style={[
                 styles.bottomArea,
                 {
-                  marginBottom: insets.bottom + 86,
+                  marginBottom: keyboardVisible
+                    ? insets.bottom
+                    : insets.bottom + 86,
                   transform: [{ translateY: composerTranslate }],
                 },
               ]}
             >
+              {showTools ? (
+                <View style={styles.toolsPanel}>
+                  <PressableScale
+                    onPress={handleSendLocation}
+                    style={{ flex: 1 }}
+                  >
+                    <View style={styles.toolButton}>
+                      <Ionicons
+                        name="location-outline"
+                        size={21}
+                        color="#6E7DFF"
+                      />
+                      <Text style={styles.toolText}>Ubicación</Text>
+                    </View>
+                  </PressableScale>
+
+                  <PressableScale
+                    onPress={handleStartCheckIn}
+                    style={{ flex: 1 }}
+                  >
+                    <View style={styles.toolButton}>
+                      <Ionicons
+                        name="checkmark-circle-outline"
+                        size={21}
+                        color="#10B981"
+                      />
+                      <Text style={styles.toolText}>Check-in</Text>
+                    </View>
+                  </PressableScale>
+
+                  <PressableScale
+                    onPress={handleSupportMessage}
+                    style={{ flex: 1 }}
+                  >
+                    <View style={styles.toolButton}>
+                      <Ionicons
+                        name="help-circle-outline"
+                        size={21}
+                        color="#E85CA8"
+                      />
+                      <Text style={styles.toolText}>Consulta</Text>
+                    </View>
+                  </PressableScale>
+                </View>
+              ) : null}
+
               <View style={styles.inputRow}>
-                <PressableScale onPress={() => {}}>
+                <PressableScale onPress={() => setShowTools(!showTools)}>
                   <View style={styles.plusButton}>
-                    <Ionicons name="add" size={24} color="#17123B" />
+                    <Ionicons
+                      name={showTools ? "close" : "add"}
+                      size={24}
+                      color="#17123B"
+                    />
                   </View>
                 </PressableScale>
 
@@ -323,6 +443,9 @@ export default function CompanionChatScreen() {
                     placeholder="Escribe al cliente..."
                     placeholderTextColor="#7B7694"
                     style={styles.messageInput}
+                    onFocus={() => setShowTools(false)}
+                    returnKeyType="send"
+                    onSubmitEditing={handleSend}
                   />
                 </View>
 
@@ -341,7 +464,7 @@ export default function CompanionChatScreen() {
           </Animated.View>
         </KeyboardAvoidingView>
 
-        <BottomNav />
+        {!keyboardVisible && <BottomNav />}
       </LinearGradient>
     </SafeAreaView>
   );
@@ -483,7 +606,9 @@ function BottomNav() {
   };
 
   return (
-    <View style={[styles.bottomNavWrapper, { paddingBottom: insets.bottom + 2 }]}>
+    <View
+      style={[styles.bottomNavWrapper, { paddingBottom: insets.bottom + 2 }]}
+    >
       <View style={styles.bottomNav}>
         {items.map((item, index) => {
           const isActive = index === activeIndex;
@@ -866,6 +991,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 14,
+  },
+  toolsPanel: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 12,
+  },
+  toolButton: {
+    height: 62,
+    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#F1EDF7",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  toolText: {
+    color: "#17123B",
+    fontSize: 10.5,
+    fontWeight: "900",
   },
   inputRow: {
     flexDirection: "row",

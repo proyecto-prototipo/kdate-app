@@ -1,7 +1,11 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StatusBar,
@@ -9,10 +13,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 const requests = [
   {
@@ -93,6 +97,7 @@ export default function CompanionRequestsScreen() {
   const insets = useSafeAreaInsets();
 
   const [activeFilter, setActiveFilter] = useState("Todas");
+  const [acceptedRequest, setAcceptedRequest] = useState<any>(null);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const translateAnim = useRef(new Animated.Value(28)).current;
@@ -112,6 +117,47 @@ export default function CompanionRequestsScreen() {
       }),
     ]).start();
   }, [fadeAnim, translateAnim]);
+
+  function getDistanceKm(location: string) {
+    const match = location.match(/(\d+(\.\d+)?)\s*km/);
+    return match ? Number(match[1]) : 999;
+  }
+
+  function getAmountNumber(amount: string) {
+    return Number(amount.replace("S/", "").trim());
+  }
+
+  const filteredRequests = requests
+    .filter((item) => {
+      if (activeFilter === "Todas") {
+        return true;
+      }
+
+      if (activeFilter === "Cerca") {
+        return getDistanceKm(item.location) <= 2;
+      }
+
+      if (activeFilter === "Urgentes") {
+        return item.urgent === true;
+      }
+
+      if (activeFilter === "Mejor pagadas") {
+        return true;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      if (activeFilter === "Mejor pagadas") {
+        return getAmountNumber(b.amount) - getAmountNumber(a.amount);
+      }
+
+      if (activeFilter === "Cerca") {
+        return getDistanceKm(a.location) - getDistanceKm(b.location);
+      }
+
+      return 0;
+    });
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -191,12 +237,36 @@ export default function CompanionRequestsScreen() {
             </ScrollView>
 
             <View style={styles.list}>
-              {requests.map((item, index) => (
-                <RequestCard key={item.id} item={item} delay={index * 90} />
-              ))}
+              {filteredRequests.length > 0 ? (
+                filteredRequests.map((item, index) => (
+                  <RequestCard
+                    key={item.id}
+                    item={item}
+                    delay={index * 90}
+                    onAccept={() => setAcceptedRequest(item)}
+                  />
+                ))
+              ) : (
+                <View style={styles.emptyCard}>
+                  <Ionicons name="search-outline" size={28} color="#8B5CF6" />
+                  <Text style={styles.emptyTitle}>No hay solicitudes</Text>
+                  <Text style={styles.emptyText}>
+                    No encontramos solicitudes para el filtro seleccionado.
+                  </Text>
+                </View>
+              )}
             </View>
           </Animated.View>
         </ScrollView>
+
+        <AcceptedRequestModal
+          item={acceptedRequest}
+          onClose={() => setAcceptedRequest(null)}
+          onGoToChat={() => {
+            setAcceptedRequest(null);
+            router.push("/companion/chat");
+          }}
+        />
 
         <BottomNav />
       </LinearGradient>
@@ -207,6 +277,7 @@ export default function CompanionRequestsScreen() {
 function RequestCard({
   item,
   delay,
+  onAccept,
 }: {
   item: {
     id: string;
@@ -222,6 +293,7 @@ function RequestCard({
     urgent: boolean;
   };
   delay: number;
+  onAccept: () => void;
 }) {
   const opacity = useRef(new Animated.Value(0)).current;
   const translate = useRef(new Animated.Value(22)).current;
@@ -253,6 +325,39 @@ function RequestCard({
     return () => clearTimeout(timer);
   }, [delay, opacity, translate, scale]);
 
+  function goToDetail() {
+    router.push({
+      pathname: "/companion/request-detail",
+      params: {
+        name: item.name,
+        activity: item.activity,
+        date: item.date,
+        duration: item.duration,
+        location: item.location,
+        rating: item.rating,
+        amount: item.amount,
+        image: item.image,
+      },
+    });
+  }
+
+  function goToCounterOffer() {
+    router.push({
+      pathname: "/companion/counter-offer",
+      params: {
+        name: item.name,
+        activity: item.activity,
+        date: item.date,
+        duration: item.duration,
+        location: item.location,
+        rating: item.rating,
+        amount: item.amount,
+        image: item.image,
+        venue: "Astrid & Gastón",
+      },
+    });
+  }
+
   return (
     <Animated.View
       style={{
@@ -260,8 +365,8 @@ function RequestCard({
         transform: [{ translateY: translate }, { scale }],
       }}
     >
-      <PressableScale onPress={() => router.push("/companion/requests")}>
-        <View style={styles.requestCard}>
+      <View style={styles.requestCard}>
+        <PressableScale onPress={goToDetail}>
           <View style={styles.cardTop}>
             <View style={styles.personBlock}>
               <View>
@@ -286,11 +391,7 @@ function RequestCard({
 
                 <View style={styles.metaRow}>
                   <View style={styles.metaItem}>
-                    <Ionicons
-                      name="time-outline"
-                      size={12}
-                      color="#6F6D91"
-                    />
+                    <Ionicons name="time-outline" size={12} color="#6F6D91" />
                     <Text style={styles.metaText}>{item.date}</Text>
                   </View>
 
@@ -316,39 +417,118 @@ function RequestCard({
               <Text style={styles.durationText}>{item.duration}</Text>
             </View>
           </View>
+        </PressableScale>
 
-          <View style={styles.cardBottom}>
-            {item.urgent ? (
-              <View style={styles.urgentBadge}>
-                <Ionicons name="flame-outline" size={12} color="#EF4444" />
-                <Text style={styles.urgentText}>Urgente</Text>
-              </View>
-            ) : (
-              <View />
-            )}
-
-            <View style={styles.actionsRow}>
-              <PressableScale onPress={() => {}}>
-                <View style={styles.counterButton}>
-                  <Text style={styles.counterText}>Contraofertar</Text>
-                </View>
-              </PressableScale>
-
-              <PressableScale onPress={() => {}}>
-                <LinearGradient
-                  colors={["#6E7DFF", "#E85CA8"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.acceptButton}
-                >
-                  <Text style={styles.acceptText}>Aceptar {item.amount}</Text>
-                </LinearGradient>
-              </PressableScale>
+        <View style={styles.cardBottom}>
+          {item.urgent ? (
+            <View style={styles.urgentBadge}>
+              <Ionicons name="flame-outline" size={12} color="#EF4444" />
+              <Text style={styles.urgentText}>Urgente</Text>
             </View>
+          ) : (
+            <View />
+          )}
+
+          <View style={styles.actionsRow}>
+            <PressableScale onPress={goToCounterOffer}>
+              <View style={styles.counterButton}>
+                <Text style={styles.counterText}>Contraofertar</Text>
+              </View>
+            </PressableScale>
+
+            <PressableScale onPress={onAccept}>
+              <LinearGradient
+                colors={["#6E7DFF", "#E85CA8"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.acceptButton}
+              >
+                <Text style={styles.acceptText}>Aceptar {item.amount}</Text>
+              </LinearGradient>
+            </PressableScale>
           </View>
         </View>
-      </PressableScale>
+      </View>
     </Animated.View>
+  );
+}
+
+function AcceptedRequestModal({
+  item,
+  onClose,
+  onGoToChat,
+}: {
+  item: any;
+  onClose: () => void;
+  onGoToChat: () => void;
+}) {
+  if (!item) return null;
+
+  return (
+    <Modal transparent visible={!!item} animationType="fade">
+      <View style={styles.modalOverlay}>
+        <View style={styles.acceptedModalCard}>
+          <LinearGradient
+            colors={["#6E7DFF", "#E85CA8"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.acceptedIconCircle}
+          >
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={42}
+              color="#FFFFFF"
+            />
+          </LinearGradient>
+
+          <Text style={styles.acceptedTitle}>Solicitud aceptada</Text>
+
+          <Text style={styles.acceptedSubtitle}>
+            Aceptaste la solicitud de {item.name} para {item.activity}. Ahora
+            pueden coordinar los últimos detalles por el chat.
+          </Text>
+
+          <View style={styles.acceptedInfoBox}>
+            <View style={styles.acceptedInfoRow}>
+              <Ionicons name="calendar-outline" size={17} color="#6E7DFF" />
+              <Text style={styles.acceptedInfoText}>{item.date}</Text>
+            </View>
+
+            <View style={styles.acceptedInfoRow}>
+              <Ionicons name="location-outline" size={17} color="#6E7DFF" />
+              <Text style={styles.acceptedInfoText}>{item.location}</Text>
+            </View>
+
+            <View style={styles.acceptedInfoRow}>
+              <Ionicons name="cash-outline" size={17} color="#6E7DFF" />
+              <Text style={styles.acceptedInfoText}>
+                {item.amount} · {item.duration}
+              </Text>
+            </View>
+          </View>
+
+          <PressableScale onPress={onGoToChat} style={{ width: "100%" }}>
+            <LinearGradient
+              colors={["#6E7DFF", "#E85CA8"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.modalPrimaryButton}
+            >
+              <Ionicons name="chatbubble-outline" size={18} color="#FFFFFF" />
+              <Text style={styles.modalPrimaryText}>Ir al chat</Text>
+            </LinearGradient>
+          </PressableScale>
+
+          <PressableScale onPress={onClose}>
+            <View style={styles.modalSecondaryButton}>
+              <Text style={styles.modalSecondaryText}>
+                Seguir viendo solicitudes
+              </Text>
+            </View>
+          </PressableScale>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -413,7 +593,9 @@ function BottomNav() {
   };
 
   return (
-    <View style={[styles.bottomNavWrapper, { paddingBottom: insets.bottom + 2 }]}>
+    <View
+      style={[styles.bottomNavWrapper, { paddingBottom: insets.bottom + 2 }]}
+    >
       <View style={styles.bottomNav}>
         {items.map((item, index) => {
           const isActive = index === activeIndex;
@@ -572,6 +754,30 @@ const styles = StyleSheet.create({
   list: {
     gap: 14,
   },
+  emptyCard: {
+    minHeight: 150,
+    borderRadius: 28,
+    backgroundColor: "rgba(255,255,255,0.9)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+  },
+  emptyTitle: {
+    color: "#17123B",
+    fontSize: 16,
+    fontWeight: "900",
+    marginTop: 10,
+  },
+  emptyText: {
+    color: "#6F6D91",
+    fontSize: 12,
+    fontWeight: "600",
+    textAlign: "center",
+    marginTop: 5,
+    lineHeight: 17,
+  },
   requestCard: {
     minHeight: 126,
     borderRadius: 28,
@@ -724,6 +930,93 @@ const styles = StyleSheet.create({
   acceptText: {
     color: "#FFFFFF",
     fontSize: 11,
+    fontWeight: "900",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(23,18,59,0.42)",
+    justifyContent: "center",
+    paddingHorizontal: 22,
+  },
+  acceptedModalCard: {
+    borderRadius: 32,
+    backgroundColor: "#FFFFFF",
+    padding: 22,
+    alignItems: "center",
+    shadowColor: "#A855F7",
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    shadowOffset: {
+      width: 0,
+      height: 12,
+    },
+    elevation: 8,
+  },
+  acceptedIconCircle: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  acceptedTitle: {
+    color: "#17123B",
+    fontSize: 22,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  acceptedSubtitle: {
+    color: "#6F6D91",
+    fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 19,
+    textAlign: "center",
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  acceptedInfoBox: {
+    width: "100%",
+    borderRadius: 22,
+    backgroundColor: "#F8F4FF",
+    padding: 14,
+    marginBottom: 16,
+    gap: 10,
+  },
+  acceptedInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  acceptedInfoText: {
+    color: "#17123B",
+    fontSize: 12.5,
+    fontWeight: "800",
+    flex: 1,
+  },
+  modalPrimaryButton: {
+    width: "100%",
+    height: 52,
+    borderRadius: 26,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  modalPrimaryText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "900",
+  },
+  modalSecondaryButton: {
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 8,
+  },
+  modalSecondaryText: {
+    color: "#6F6D91",
+    fontSize: 13,
     fontWeight: "900",
   },
   bottomNavWrapper: {

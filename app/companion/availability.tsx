@@ -1,84 +1,133 @@
-import React, { useEffect, useRef, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
-  Switch,
   Text,
-  TextInput,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
-type DayItem = {
-  id: string;
-  day: string;
-  short: string;
-  active: boolean;
-  start: string;
-  end: string;
-};
+const filters = ["Hoy", "Mañana", "Vie 25", "Sáb 26", "Semana"];
 
-type ZoneItem = {
-  id: string;
-  name: string;
-  active: boolean;
-};
-
-const initialDays: DayItem[] = [
-  { id: "1", day: "Lunes", short: "Lun", active: true, start: "18:00", end: "23:00" },
-  { id: "2", day: "Martes", short: "Mar", active: true, start: "18:00", end: "23:00" },
-  { id: "3", day: "Miércoles", short: "Mié", active: false, start: "18:00", end: "23:00" },
-  { id: "4", day: "Jueves", short: "Jue", active: true, start: "19:00", end: "00:00" },
-  { id: "5", day: "Viernes", short: "Vie", active: true, start: "19:00", end: "01:00" },
-  { id: "6", day: "Sábado", short: "Sáb", active: true, start: "16:00", end: "01:00" },
-  { id: "7", day: "Domingo", short: "Dom", active: false, start: "16:00", end: "22:00" },
-];
-
-const initialZones: ZoneItem[] = [
-  { id: "1", name: "Miraflores", active: true },
-  { id: "2", name: "San Isidro", active: true },
-  { id: "3", name: "Barranco", active: true },
-  { id: "4", name: "Surco", active: false },
-  { id: "5", name: "La Molina", active: false },
-  { id: "6", name: "Centro de Lima", active: false },
+const scheduleItems = [
+  {
+    id: "1",
+    filter: "Hoy",
+    time: "18:00",
+    endTime: "20:00",
+    title: "Disponible",
+    subtitle: "Hoy",
+    status: "Libre",
+    statusType: "free",
+    icon: "checkmark-circle-outline",
+  },
+  {
+    id: "2",
+    filter: "Hoy",
+    time: "20:00",
+    endTime: "23:00",
+    title: "Cena · Daniel R.",
+    subtitle: "Hoy",
+    status: "Reservado",
+    statusType: "reserved",
+    icon: "wine-outline",
+  },
+  {
+    id: "3",
+    filter: "Mañana",
+    time: "10:00",
+    endTime: "12:00",
+    title: "Disponible",
+    subtitle: "Mañana",
+    status: "Libre",
+    statusType: "free",
+    icon: "checkmark-circle-outline",
+  },
+  {
+    id: "4",
+    filter: "Mañana",
+    time: "16:30",
+    endTime: "18:30",
+    title: "Café · Mateo L.",
+    subtitle: "Mañana",
+    status: "Reservado",
+    statusType: "reserved",
+    icon: "cafe-outline",
+  },
+  {
+    id: "5",
+    filter: "Vie 25",
+    time: "19:00",
+    endTime: "23:00",
+    title: "Evento corporativo",
+    subtitle: "San Isidro",
+    status: "Reservado",
+    statusType: "reserved",
+    icon: "business-outline",
+  },
+  {
+    id: "6",
+    filter: "Vie 25",
+    time: "23:30",
+    endTime: "01:00",
+    title: "Disponible",
+    subtitle: "Noche",
+    status: "Libre",
+    statusType: "free",
+    icon: "moon-outline",
+  },
+  {
+    id: "7",
+    filter: "Sáb 26",
+    time: "15:00",
+    endTime: "17:00",
+    title: "Disponible",
+    subtitle: "Tarde libre",
+    status: "Libre",
+    statusType: "free",
+    icon: "checkmark-circle-outline",
+  },
+  {
+    id: "8",
+    filter: "Sáb 26",
+    time: "21:00",
+    endTime: "01:00",
+    title: "Concierto · Andrés V.",
+    subtitle: "San Isidro",
+    status: "Reservado",
+    statusType: "reserved",
+    icon: "musical-notes-outline",
+  },
 ];
 
 export default function CompanionAvailabilityScreen() {
   const insets = useSafeAreaInsets();
 
-  const [availableNow, setAvailableNow] = useState(true);
-  const [autoAccept, setAutoAccept] = useState(false);
-  const [pauseMode, setPauseMode] = useState(false);
-  const [editMode, setEditMode] = useState(false);
-
-  const [days, setDays] = useState(initialDays);
-  const [zones, setZones] = useState(initialZones);
-
-  const [maxDistance, setMaxDistance] = useState("8");
-  const [minNotice, setMinNotice] = useState("60");
-  const [dailyLimit, setDailyLimit] = useState("3");
+  const [activeFilter, setActiveFilter] = useState("Hoy");
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const translateAnim = useRef(new Animated.Value(24)).current;
+  const translateAnim = useRef(new Animated.Value(22)).current;
   const heroScale = useRef(new Animated.Value(0.96)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 460,
+        duration: 420,
         useNativeDriver: true,
       }),
-      Animated.spring(translateAnim, {
+      Animated.timing(translateAnim, {
         toValue: 0,
-        friction: 7,
-        tension: 75,
+        duration: 420,
         useNativeDriver: true,
       }),
       Animated.spring(heroScale, {
@@ -90,36 +139,21 @@ export default function CompanionAvailabilityScreen() {
     ]).start();
   }, [fadeAnim, translateAnim, heroScale]);
 
-  function toggleDay(id: string) {
-    setDays((prev) =>
-      prev.map((day) =>
-        day.id === id ? { ...day, active: !day.active } : day
-      )
-    );
-  }
+  const filteredItems = useMemo(() => {
+    if (activeFilter === "Semana") {
+      return scheduleItems;
+    }
 
-  function updateDayTime(id: string, field: "start" | "end", value: string) {
-    setDays((prev) =>
-      prev.map((day) =>
-        day.id === id ? { ...day, [field]: value } : day
-      )
-    );
-  }
+    return scheduleItems.filter((item) => item.filter === activeFilter);
+  }, [activeFilter]);
 
-  function toggleZone(id: string) {
-    setZones((prev) =>
-      prev.map((zone) =>
-        zone.id === id ? { ...zone, active: !zone.active } : zone
-      )
-    );
-  }
+  const reservedCount = filteredItems.filter(
+    (item) => item.statusType === "reserved",
+  ).length;
 
-  function handleSave() {
-    setEditMode(false);
-  }
-
-  const activeDays = days.filter((day) => day.active).length;
-  const activeZones = zones.filter((zone) => zone.active).length;
+  const freeCount = filteredItems.filter(
+    (item) => item.statusType === "free",
+  ).length;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -138,13 +172,11 @@ export default function CompanionAvailabilityScreen() {
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.scrollContent,
-            {
-              paddingTop: insets.top + 16,
-              paddingBottom: insets.bottom + 34,
-            },
-          ]}
+          contentContainerStyle={{
+            paddingTop: insets.top + 16,
+            paddingBottom: insets.bottom + 34,
+            paddingHorizontal: 18,
+          }}
         >
           <Animated.View
             style={{
@@ -153,326 +185,105 @@ export default function CompanionAvailabilityScreen() {
             }}
           >
             <View style={styles.header}>
-              <PressableScale onPress={() => router.back()}>
+              <Pressable onPress={() => router.back()}>
                 <View style={styles.backButton}>
                   <Ionicons name="chevron-back" size={24} color="#17123B" />
                 </View>
-              </PressableScale>
+              </Pressable>
 
-              <Text style={styles.headerTitle}>Disponibilidad</Text>
+              <Text style={styles.headerTitle}>Mi agenda</Text>
 
-              <PressableScale
-                onPress={() => {
-                  if (editMode) handleSave();
-                  else setEditMode(true);
-                }}
-              >
-                <View style={styles.headerAction}>
-                  <Text style={styles.headerActionText}>
-                    {editMode ? "Guardar" : "Editar"}
-                  </Text>
-                </View>
-              </PressableScale>
+              <View style={styles.headerPlaceholder} />
             </View>
 
             <Animated.View style={{ transform: [{ scale: heroScale }] }}>
-              <LinearGradient
-                colors={pauseMode ? ["#8B86A2", "#6F6D91"] : ["#6E7DFF", "#E85CA8"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.statusHero}
-              >
-                <View style={styles.statusTop}>
-                  <View>
-                    <View style={styles.statusBadge}>
-                      <View
-                        style={[
-                          styles.statusDot,
-                          pauseMode
-                            ? { backgroundColor: "#F59E0B" }
-                            : availableNow
-                            ? { backgroundColor: "#10B981" }
-                            : { backgroundColor: "#EF4444" },
-                        ]}
-                      />
-                      <Text style={styles.statusBadgeText}>
-                        {pauseMode
-                          ? "MODO PAUSA"
-                          : availableNow
-                          ? "DISPONIBLE"
-                          : "NO DISPONIBLE"}
-                      </Text>
-                    </View>
+              <View style={styles.summaryCard}>
+                <LinearGradient
+                  colors={["#EEF1FF", "#FCE7F3"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.summaryIcon}
+                >
+                  <Ionicons name="calendar-outline" size={22} color="#6E7DFF" />
+                </LinearGradient>
 
-                    <Text style={styles.statusTitle}>
-                      {pauseMode
-                        ? "Solicitudes pausadas"
-                        : availableNow
-                        ? "Disponible ahora"
-                        : "Fuera de horario"}
-                    </Text>
-
-                    <Text style={styles.statusSubtitle}>
-                      {pauseMode
-                        ? "No recibirás solicitudes hasta reactivar tu perfil"
-                        : availableNow
-                        ? "Puedes recibir solicitudes en tiempo real"
-                        : "Solo recibirás reservas programadas"}
-                    </Text>
-                  </View>
-
-                  <View style={styles.statusIconBox}>
-                    <Ionicons
-                      name={
-                        pauseMode
-                          ? "pause-outline"
-                          : availableNow
-                          ? "radio-outline"
-                          : "moon-outline"
-                      }
-                      size={30}
-                      color="#FFFFFF"
-                    />
-                  </View>
+                <View style={styles.summaryInfo}>
+                  <Text style={styles.summaryTitle}>Próximos servicios</Text>
+                  <Text style={styles.summaryText}>
+                    {reservedCount} confirmados esta semana · {freeCount}{" "}
+                    bloques libres
+                  </Text>
                 </View>
-
-                <View style={styles.heroSwitchRow}>
-                  <Text style={styles.heroSwitchText}>Disponible ahora</Text>
-
-                  <Switch
-                    value={availableNow}
-                    onValueChange={(value) => {
-                      setAvailableNow(value);
-                      if (value) setPauseMode(false);
-                    }}
-                    trackColor={{ false: "rgba(255,255,255,0.28)", true: "rgba(255,255,255,0.36)" }}
-                    thumbColor="#FFFFFF"
-                  />
-                </View>
-              </LinearGradient>
+              </View>
             </Animated.View>
 
-            <View style={styles.summaryRow}>
-              <SummaryCard label="Días activos" value={`${activeDays}/7`} icon="calendar-outline" />
-              <SummaryCard label="Zonas" value={`${activeZones}`} icon="location-outline" />
-              <SummaryCard label="Distancia" value={`${maxDistance} km`} icon="navigate-outline" />
-            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filtersRow}
+            >
+              {filters.map((filter) => {
+                const isActive = filter === activeFilter;
 
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Opciones rápidas</Text>
-            </View>
-
-            <View style={styles.quickOptions}>
-              <OptionSwitch
-                title="Reservas automáticas"
-                subtitle="Aceptar solicitudes que coincidan con tu disponibilidad"
-                icon="flash-outline"
-                value={autoAccept}
-                onValueChange={setAutoAccept}
-              />
-
-              <OptionSwitch
-                title="Modo pausa"
-                subtitle="Oculta tu perfil temporalmente"
-                icon="pause-circle-outline"
-                value={pauseMode}
-                onValueChange={(value) => {
-                  setPauseMode(value);
-                  if (value) setAvailableNow(false);
-                }}
-              />
-            </View>
-
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Horario semanal</Text>
-              <Text style={styles.sectionHint}>
-                {editMode ? "Editable" : "Vista"}
-              </Text>
-            </View>
-
-            <View style={styles.scheduleCard}>
-              {days.map((day) => (
-                <View key={day.id} style={styles.dayRow}>
+                return (
                   <PressableScale
-                    onPress={() => {
-                      if (editMode) toggleDay(day.id);
-                    }}
+                    key={filter}
+                    onPress={() => setActiveFilter(filter)}
                   >
-                    <View
-                      style={[
-                        styles.dayCircle,
-                        day.active && styles.dayCircleActive,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.dayCircleText,
-                          day.active && styles.dayCircleTextActive,
-                        ]}
+                    {isActive ? (
+                      <LinearGradient
+                        colors={["#6E7DFF", "#E85CA8"]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.filterPillActive}
                       >
-                        {day.short}
-                      </Text>
-                    </View>
+                        <Text style={styles.filterTextActive}>{filter}</Text>
+                      </LinearGradient>
+                    ) : (
+                      <View style={styles.filterPill}>
+                        <Text style={styles.filterText}>{filter}</Text>
+                      </View>
+                    )}
                   </PressableScale>
+                );
+              })}
+            </ScrollView>
 
-                  <View style={styles.dayInfo}>
-                    <Text style={styles.dayName}>{day.day}</Text>
-                    <Text style={styles.dayStatus}>
-                      {day.active ? "Recibe solicitudes" : "Día inactivo"}
-                    </Text>
-                  </View>
-
-                  {day.active ? (
-                    <View style={styles.timeBox}>
-                      <TextInput
-                        value={day.start}
-                        editable={editMode}
-                        onChangeText={(value) =>
-                          updateDayTime(day.id, "start", value)
-                        }
-                        style={[
-                          styles.timeInput,
-                          !editMode && styles.timeInputDisabled,
-                        ]}
-                      />
-
-                      <Text style={styles.timeSeparator}>-</Text>
-
-                      <TextInput
-                        value={day.end}
-                        editable={editMode}
-                        onChangeText={(value) =>
-                          updateDayTime(day.id, "end", value)
-                        }
-                        style={[
-                          styles.timeInput,
-                          !editMode && styles.timeInputDisabled,
-                        ]}
-                      />
-                    </View>
-                  ) : (
-                    <View style={styles.inactivePill}>
-                      <Text style={styles.inactiveText}>Inactivo</Text>
-                    </View>
-                  )}
+            <View style={styles.timelineCard}>
+              {filteredItems.length > 0 ? (
+                filteredItems.map((item, index) => (
+                  <ScheduleCard key={item.id} item={item} delay={index * 90} />
+                ))
+              ) : (
+                <View style={styles.emptyCard}>
+                  <Ionicons
+                    name="calendar-clear-outline"
+                    size={30}
+                    color="#8B5CF6"
+                  />
+                  <Text style={styles.emptyTitle}>Sin agenda programada</Text>
+                  <Text style={styles.emptyText}>
+                    No tienes servicios ni bloques disponibles para este día.
+                  </Text>
                 </View>
-              ))}
+              )}
             </View>
 
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Zonas disponibles</Text>
-              <Text style={styles.sectionHint}>Toca para activar</Text>
-            </View>
-
-            <View style={styles.zonesCard}>
-              {zones.map((zone) => (
-                <PressableScale
-                  key={zone.id}
-                  onPress={() => {
-                    if (editMode) toggleZone(zone.id);
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.zonePill,
-                      zone.active && styles.zonePillActive,
-                    ]}
-                  >
-                    <Ionicons
-                      name="location-outline"
-                      size={14}
-                      color={zone.active ? "#FFFFFF" : "#6F6D91"}
-                    />
-
-                    <Text
-                      style={[
-                        styles.zoneText,
-                        zone.active && styles.zoneTextActive,
-                      ]}
-                    >
-                      {zone.name}
-                    </Text>
-                  </View>
-                </PressableScale>
-              ))}
-            </View>
-
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Reglas de recepción</Text>
-            </View>
-
-            <View style={styles.rulesCard}>
-              <RuleInput
-                label="Distancia máxima"
-                value={maxDistance}
-                onChangeText={setMaxDistance}
-                suffix="km"
-                icon="navigate-outline"
-                editable={editMode}
-              />
-
-              <RuleInput
-                label="Aviso mínimo"
-                value={minNotice}
-                onChangeText={setMinNotice}
-                suffix="min"
-                icon="time-outline"
-                editable={editMode}
-              />
-
-              <RuleInput
-                label="Límite diario"
-                value={dailyLimit}
-                onChangeText={setDailyLimit}
-                suffix="citas"
-                icon="calendar-number-outline"
-                editable={editMode}
-              />
-            </View>
-
-            <View style={styles.infoCard}>
-              <View style={styles.infoIcon}>
+            <View style={styles.noticeCard}>
+              <View style={styles.noticeIcon}>
                 <Ionicons
-                  name="shield-checkmark-outline"
-                  size={22}
+                  name="information-circle-outline"
+                  size={20}
                   color="#6E7DFF"
                 />
               </View>
 
-              <View style={{ flex: 1 }}>
-                <Text style={styles.infoTitle}>Control total de tu tiempo</Text>
-                <Text style={styles.infoText}>
-                  Solo recibirás solicitudes que coincidan con tus horarios,
-                  zonas activas y reglas configuradas.
-                </Text>
-              </View>
+              <Text style={styles.noticeText}>
+                Tu agenda se actualiza según tus reservas confirmadas y horarios
+                disponibles. Mantén tu disponibilidad clara para recibir mejores
+                solicitudes.
+              </Text>
             </View>
-
-            {editMode ? (
-              <View style={styles.bottomActions}>
-                <PressableScale
-                  onPress={() => setEditMode(false)}
-                  style={{ flex: 1 }}
-                >
-                  <View style={styles.cancelButton}>
-                    <Text style={styles.cancelButtonText}>Cancelar</Text>
-                  </View>
-                </PressableScale>
-
-                <PressableScale onPress={handleSave} style={{ flex: 1 }}>
-                  <LinearGradient
-                    colors={["#6E7DFF", "#E85CA8"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.saveButton}
-                  >
-                    <Text style={styles.saveButtonText}>
-                      Guardar cambios
-                    </Text>
-                  </LinearGradient>
-                </PressableScale>
-              </View>
-            ) : null}
           </Animated.View>
         </ScrollView>
       </LinearGradient>
@@ -480,102 +291,100 @@ export default function CompanionAvailabilityScreen() {
   );
 }
 
-function SummaryCard({
-  label,
-  value,
-  icon,
+function ScheduleCard({
+  item,
+  delay,
 }: {
-  label: string;
-  value: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  item: {
+    id: string;
+    filter: string;
+    time: string;
+    endTime: string;
+    title: string;
+    subtitle: string;
+    status: string;
+    statusType: string;
+    icon: string;
+  };
+  delay: number;
 }) {
-  return (
-    <View style={styles.summaryCard}>
-      <View style={styles.summaryIcon}>
-        <Ionicons name={icon} size={19} color="#6E7DFF" />
-      </View>
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translate = useRef(new Animated.Value(18)).current;
+  const scale = useRef(new Animated.Value(0.97)).current;
 
-      <Text style={styles.summaryValue}>{value}</Text>
-      <Text style={styles.summaryLabel}>{label}</Text>
-    </View>
-  );
-}
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      Animated.parallel([
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 340,
+          useNativeDriver: true,
+        }),
+        Animated.spring(translate, {
+          toValue: 0,
+          friction: 7,
+          tension: 75,
+          useNativeDriver: true,
+        }),
+        Animated.spring(scale, {
+          toValue: 1,
+          friction: 6,
+          tension: 80,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, delay);
 
-function OptionSwitch({
-  title,
-  subtitle,
-  icon,
-  value,
-  onValueChange,
-}: {
-  title: string;
-  subtitle: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  value: boolean;
-  onValueChange: (value: boolean) => void;
-}) {
+    return () => clearTimeout(timer);
+  }, [delay, opacity, translate, scale]);
+
+  const isReserved = item.statusType === "reserved";
+
   return (
-    <View style={styles.optionCard}>
-      <View style={styles.optionLeft}>
-        <View style={styles.optionIcon}>
-          <Ionicons name={icon} size={21} color="#6E7DFF" />
+    <Animated.View
+      style={{
+        opacity,
+        transform: [{ translateY: translate }, { scale }],
+      }}
+    >
+      <View style={styles.scheduleCard}>
+        <View style={styles.timeBlock}>
+          <Text style={styles.timeText}>{item.time}</Text>
+          <Text style={styles.endTimeText}>a {item.endTime}</Text>
         </View>
 
-        <View style={{ flex: 1 }}>
-          <Text style={styles.optionTitle}>{title}</Text>
-          <Text style={styles.optionSubtitle}>{subtitle}</Text>
-        </View>
-      </View>
+        <View style={styles.verticalLine} />
 
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ false: "#E5E1EF", true: "#D9C8FF" }}
-        thumbColor={value ? "#8B5CF6" : "#FFFFFF"}
-      />
-    </View>
-  );
-}
-
-function RuleInput({
-  label,
-  value,
-  onChangeText,
-  suffix,
-  icon,
-  editable,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  suffix: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  editable: boolean;
-}) {
-  return (
-    <View style={styles.ruleItem}>
-      <View style={styles.ruleLeft}>
-        <View style={styles.ruleIcon}>
-          <Ionicons name={icon} size={19} color="#6E7DFF" />
+        <View style={styles.scheduleIcon}>
+          <Ionicons
+            name={item.icon as keyof typeof Ionicons.glyphMap}
+            size={18}
+            color={isReserved ? "#8B5CF6" : "#10B981"}
+          />
         </View>
 
-        <Text style={styles.ruleLabel}>{label}</Text>
-      </View>
+        <View style={styles.scheduleInfo}>
+          <Text style={styles.scheduleTitle}>{item.title}</Text>
+          <Text style={styles.scheduleSubtitle}>{item.subtitle}</Text>
+        </View>
 
-      <View style={styles.ruleInputBox}>
-        <TextInput
-          value={value}
-          editable={editable}
-          onChangeText={onChangeText}
-          keyboardType="number-pad"
+        <View
           style={[
-            styles.ruleInput,
-            !editable && styles.ruleInputDisabled,
+            styles.statusBadge,
+            isReserved ? styles.reservedBadge : styles.freeBadge,
           ]}
-        />
-        <Text style={styles.ruleSuffix}>{suffix}</Text>
+        >
+          <Text
+            style={[
+              styles.statusText,
+              isReserved ? styles.reservedText : styles.freeText,
+            ]}
+          >
+            {item.status}
+          </Text>
+        </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -625,16 +434,12 @@ const styles = StyleSheet.create({
   gradient: {
     flex: 1,
   },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 18,
-  },
   header: {
     height: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 18,
+    marginBottom: 16,
   },
   backButton: {
     width: 42,
@@ -649,417 +454,216 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "900",
   },
-  headerAction: {
-    height: 38,
-    paddingHorizontal: 14,
-    borderRadius: 19,
-    backgroundColor: "rgba(255,255,255,0.82)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerActionText: {
-    color: "#8B5CF6",
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  statusHero: {
-    minHeight: 170,
-    borderRadius: 32,
-    padding: 20,
-    marginBottom: 14,
-    shadowColor: "#C56BE7",
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    shadowOffset: {
-      width: 0,
-      height: 12,
-    },
-    elevation: 7,
-  },
-  statusTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 28,
-  },
-  statusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 7,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  statusBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.5,
-  },
-  statusTitle: {
-    color: "#FFFFFF",
-    fontSize: 25,
-    fontWeight: "900",
-  },
-  statusSubtitle: {
-    color: "rgba(255,255,255,0.86)",
-    fontSize: 12.5,
-    fontWeight: "700",
-    marginTop: 4,
-    maxWidth: 230,
-  },
-  statusIconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  heroSwitchRow: {
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingLeft: 16,
-    paddingRight: 8,
-  },
-  heroSwitchText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 18,
+  headerPlaceholder: {
+    width: 42,
+    height: 42,
   },
   summaryCard: {
-    flex: 1,
-    height: 88,
-    borderRadius: 24,
-    backgroundColor: "rgba(255,255,255,0.88)",
+    minHeight: 74,
+    borderRadius: 27,
+    backgroundColor: "rgba(255,255,255,0.92)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.96)",
+    padding: 14,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    marginBottom: 14,
+    shadowColor: "#C56BE7",
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
+    elevation: 3,
   },
   summaryIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 13,
-    backgroundColor: "#F4F3FF",
+    width: 44,
+    height: 44,
+    borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 5,
+    marginRight: 12,
   },
-  summaryValue: {
+  summaryInfo: {
+    flex: 1,
+  },
+  summaryTitle: {
     color: "#17123B",
     fontSize: 15,
     fontWeight: "900",
   },
-  summaryLabel: {
+  summaryText: {
     color: "#6F6D91",
-    fontSize: 9.5,
-    fontWeight: "800",
-    marginTop: 2,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 3,
   },
-  sectionHeader: {
-    flexDirection: "row",
+  filtersRow: {
+    gap: 8,
+    paddingBottom: 14,
+  },
+  filterPillActive: {
+    height: 34,
+    paddingHorizontal: 17,
+    borderRadius: 17,
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 11,
+    justifyContent: "center",
   },
-  sectionTitle: {
-    color: "#17123B",
-    fontSize: 19,
-    fontWeight: "900",
-  },
-  sectionHint: {
-    color: "#8B5CF6",
-    fontSize: 11,
-    fontWeight: "900",
-  },
-  quickOptions: {
-    gap: 11,
-    marginBottom: 18,
-  },
-  optionCard: {
-    minHeight: 76,
-    borderRadius: 25,
+  filterPill: {
+    height: 34,
+    paddingHorizontal: 17,
+    borderRadius: 17,
     backgroundColor: "rgba(255,255,255,0.9)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterTextActive: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  filterText: {
+    color: "#6F6D91",
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  timelineCard: {
+    gap: 10,
+  },
+  scheduleCard: {
+    minHeight: 78,
+    borderRadius: 26,
+    backgroundColor: "rgba(255,255,255,0.92)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.96)",
-    paddingHorizontal: 14,
+    padding: 14,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    shadowColor: "#C56BE7",
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
+    elevation: 2,
   },
-  optionLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
+  timeBlock: {
+    width: 58,
   },
-  optionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 17,
+  timeText: {
+    color: "#17123B",
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  endTimeText: {
+    color: "#6F6D91",
+    fontSize: 10.5,
+    fontWeight: "700",
+    marginTop: 2,
+  },
+  verticalLine: {
+    width: 4,
+    height: 42,
+    borderRadius: 999,
+    backgroundColor: "#E8E0F3",
+    marginRight: 12,
+  },
+  scheduleIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 14,
     backgroundColor: "#F4F3FF",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 12,
   },
-  optionTitle: {
-    color: "#17123B",
-    fontSize: 14,
-    fontWeight: "900",
-  },
-  optionSubtitle: {
-    color: "#6F6D91",
-    fontSize: 11,
-    fontWeight: "600",
-    marginTop: 2,
-    lineHeight: 15,
-  },
-  scheduleCard: {
-    borderRadius: 28,
-    padding: 14,
-    backgroundColor: "rgba(255,255,255,0.86)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.96)",
-    gap: 10,
-    marginBottom: 18,
-  },
-  dayRow: {
-    minHeight: 58,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  dayCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 17,
-    backgroundColor: "#F4F3FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 11,
-  },
-  dayCircleActive: {
-    backgroundColor: "#8B5CF6",
-  },
-  dayCircleText: {
-    color: "#6F6D91",
-    fontSize: 11,
-    fontWeight: "900",
-  },
-  dayCircleTextActive: {
-    color: "#FFFFFF",
-  },
-  dayInfo: {
+  scheduleInfo: {
     flex: 1,
   },
-  dayName: {
+  scheduleTitle: {
     color: "#17123B",
-    fontSize: 13.5,
+    fontSize: 14.5,
     fontWeight: "900",
   },
-  dayStatus: {
-    color: "#6F6D91",
-    fontSize: 10.5,
-    fontWeight: "700",
-    marginTop: 2,
-  },
-  timeBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F4F3FF",
-    borderRadius: 17,
-    paddingHorizontal: 8,
-    height: 34,
-  },
-  timeInput: {
-    width: 48,
-    color: "#17123B",
-    fontSize: 11.5,
-    fontWeight: "900",
-    textAlign: "center",
-    padding: 0,
-  },
-  timeInputDisabled: {
-    color: "#6F6D91",
-  },
-  timeSeparator: {
-    color: "#6F6D91",
-    fontSize: 11,
-    fontWeight: "900",
-  },
-  inactivePill: {
-    height: 30,
-    paddingHorizontal: 10,
-    borderRadius: 15,
-    backgroundColor: "#FFE2E2",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  inactiveText: {
-    color: "#EF4444",
-    fontSize: 10,
-    fontWeight: "900",
-  },
-  zonesCard: {
-    borderRadius: 26,
-    padding: 14,
-    backgroundColor: "rgba(255,255,255,0.84)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.96)",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 9,
-    marginBottom: 18,
-  },
-  zonePill: {
-    height: 34,
-    paddingHorizontal: 12,
-    borderRadius: 17,
-    backgroundColor: "#F4F3FF",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  zonePillActive: {
-    backgroundColor: "#8B5CF6",
-  },
-  zoneText: {
-    color: "#6F6D91",
-    fontSize: 11.5,
-    fontWeight: "900",
-  },
-  zoneTextActive: {
-    color: "#FFFFFF",
-  },
-  rulesCard: {
-    borderRadius: 28,
-    padding: 14,
-    backgroundColor: "rgba(255,255,255,0.86)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.96)",
-    gap: 12,
-    marginBottom: 18,
-  },
-  ruleItem: {
-    minHeight: 54,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  ruleLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-  },
-  ruleIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 15,
-    backgroundColor: "#F4F3FF",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 11,
-  },
-  ruleLabel: {
-    color: "#17123B",
-    fontSize: 13.5,
-    fontWeight: "900",
-  },
-  ruleInputBox: {
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#F1EDF7",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-  },
-  ruleInput: {
-    minWidth: 34,
-    color: "#17123B",
-    fontSize: 14,
-    fontWeight: "900",
-    textAlign: "center",
-    padding: 0,
-  },
-  ruleInputDisabled: {
-    color: "#6F6D91",
-  },
-  ruleSuffix: {
-    color: "#6F6D91",
-    fontSize: 10.5,
-    fontWeight: "800",
-    marginLeft: 3,
-  },
-  infoCard: {
-    minHeight: 88,
-    borderRadius: 26,
-    padding: 14,
-    backgroundColor: "rgba(255,255,255,0.82)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.96)",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 18,
-  },
-  infoIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 18,
-    backgroundColor: "#F4F3FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  infoTitle: {
-    color: "#17123B",
-    fontSize: 13.5,
-    fontWeight: "900",
-    marginBottom: 3,
-  },
-  infoText: {
+  scheduleSubtitle: {
     color: "#6F6D91",
     fontSize: 11.5,
     fontWeight: "600",
-    lineHeight: 16,
+    marginTop: 3,
   },
-  bottomActions: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 10,
+  statusBadge: {
+    minWidth: 64,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 9,
   },
-  cancelButton: {
-    height: 54,
-    borderRadius: 27,
+  freeBadge: {
+    backgroundColor: "#DDF8EA",
+  },
+  reservedBadge: {
+    backgroundColor: "#E8D9FF",
+  },
+  statusText: {
+    fontSize: 10.5,
+    fontWeight: "900",
+  },
+  freeText: {
+    color: "#10B981",
+  },
+  reservedText: {
+    color: "#8B5CF6",
+  },
+  emptyCard: {
+    minHeight: 150,
+    borderRadius: 26,
     backgroundColor: "rgba(255,255,255,0.9)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
     alignItems: "center",
     justifyContent: "center",
+    padding: 20,
   },
-  cancelButtonText: {
+  emptyTitle: {
+    color: "#17123B",
+    fontSize: 16,
+    fontWeight: "900",
+    marginTop: 10,
+  },
+  emptyText: {
     color: "#6F6D91",
-    fontSize: 14,
-    fontWeight: "900",
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 17,
+    textAlign: "center",
+    marginTop: 5,
   },
-  saveButton: {
-    height: 54,
-    borderRadius: 27,
+  noticeCard: {
+    marginTop: 14,
+    borderRadius: 24,
+    backgroundColor: "rgba(255,255,255,0.72)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.9)",
+    padding: 14,
+    flexDirection: "row",
+    gap: 10,
+  },
+  noticeIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 14,
+    backgroundColor: "#F4F3FF",
     alignItems: "center",
     justifyContent: "center",
   },
-  saveButtonText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "900",
+  noticeText: {
+    flex: 1,
+    color: "#6F6D91",
+    fontSize: 11.5,
+    fontWeight: "600",
+    lineHeight: 17,
   },
 });

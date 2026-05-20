@@ -10,11 +10,14 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 
 type PaymentMethod = "card" | "yape" | "wallet";
 
@@ -75,15 +78,9 @@ export default function PaymentScreen() {
           duration: 800,
           useNativeDriver: true,
         }),
-      ])
+      ]),
     ).start();
-  }, [
-    fadeAnim,
-    translateAnim,
-    cardScale,
-    bottomTranslate,
-    pulseScale,
-  ]);
+  }, [fadeAnim, translateAnim, cardScale, bottomTranslate, pulseScale]);
 
   const amounts = useMemo(() => {
     const fare = 300;
@@ -102,48 +99,48 @@ export default function PaymentScreen() {
   }, []);
 
   function handlePay() {
-  if (isProcessingPayment) return;
+    if (isProcessingPayment) return;
 
-  if (selectedMethod === "yape") {
-    if (verificationCode.trim().length < 6) {
+    if (selectedMethod === "yape") {
+      if (verificationCode.trim().length < 6) {
+        Alert.alert(
+          "Código incompleto",
+          "Ingresa el código de verificación de Yape para continuar.",
+        );
+        return;
+      }
+
+      if (operationNumber.trim().length < 6) {
+        Alert.alert(
+          "Número de operación incompleto",
+          "Ingresa el número de operación que aparece en tu comprobante de Yape.",
+        );
+        return;
+      }
+
+      if (phoneLastDigits.trim().length !== 3) {
+        Alert.alert(
+          "Celular incompleto",
+          "Ingresa los últimos 3 dígitos del celular con el que realizaste el Yape.",
+        );
+        return;
+      }
+    }
+
+    if (selectedMethod === "wallet" && amounts.walletRemaining < 0) {
       Alert.alert(
-        "Código incompleto",
-        "Ingresa el código de verificación de Yape para continuar."
+        "Saldo insuficiente",
+        "Tu Wallet no tiene saldo suficiente para completar este pago.",
       );
       return;
     }
 
-    if (operationNumber.trim().length < 6) {
-      Alert.alert(
-        "Número de operación incompleto",
-        "Ingresa el número de operación que aparece en tu comprobante de Yape."
-      );
-      return;
-    }
+    setIsProcessingPayment(true);
 
-    if (phoneLastDigits.trim().length !== 3) {
-      Alert.alert(
-        "Celular incompleto",
-        "Ingresa los últimos 3 dígitos del celular con el que realizaste el Yape."
-      );
-      return;
-    }
+    setTimeout(() => {
+      router.replace("/invite/chat");
+    }, 1800);
   }
-
-  if (selectedMethod === "wallet" && amounts.walletRemaining < 0) {
-    Alert.alert(
-      "Saldo insuficiente",
-      "Tu Wallet no tiene saldo suficiente para completar este pago."
-    );
-    return;
-  }
-
-  setIsProcessingPayment(true);
-
-  setTimeout(() => {
-    router.replace("/invite/chat");
-  }, 1800);
-}
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -252,7 +249,7 @@ export default function PaymentScreen() {
                   <View style={styles.cardBottomRow}>
                     <View>
                       <Text style={styles.creditCardMetaLabel}>TITULAR</Text>
-                      <Text style={styles.creditCardMetaValue}>CAMILA P.</Text>
+                      <Text style={styles.creditCardMetaValue}>DANIEL R.</Text>
                     </View>
 
                     <View>
@@ -276,7 +273,8 @@ export default function PaymentScreen() {
                       Pago seguro con custodia
                     </Text>
                     <Text style={styles.cardInfoText}>
-                      El monto se retiene y solo se libera cuando finalice la cita.
+                      El monto se retiene y solo se libera cuando finalice la
+                      cita.
                     </Text>
                   </View>
                 </View>
@@ -298,7 +296,8 @@ export default function PaymentScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.yapeTitle}>Pago con Yape</Text>
                       <Text style={styles.yapeSubtitle}>
-                        Realiza el pago en Yape y registra los datos de tu comprobante.
+                        Realiza el pago en Yape y registra los datos de tu
+                        comprobante.
                       </Text>
                     </View>
                   </View>
@@ -311,11 +310,17 @@ export default function PaymentScreen() {
                   >
                     <View>
                       <Text style={styles.yapeAmountLabel}>Monto a yapear</Text>
-                      <Text style={styles.yapeAmountValue}>S/ {amounts.total}</Text>
+                      <Text style={styles.yapeAmountValue}>
+                        S/ {amounts.total}
+                      </Text>
                     </View>
 
                     <View style={styles.yapeQrPlaceholder}>
-                      <Ionicons name="qr-code-outline" size={26} color="#FFFFFF" />
+                      <Ionicons
+                        name="qr-code-outline"
+                        size={26}
+                        color="#FFFFFF"
+                      />
                     </View>
                   </LinearGradient>
 
@@ -349,7 +354,9 @@ export default function PaymentScreen() {
                   </View>
 
                   <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Código de verificación</Text>
+                    <Text style={styles.inputLabel}>
+                      Código de verificación
+                    </Text>
 
                     <View style={styles.inputContainer}>
                       <Ionicons
@@ -496,13 +503,10 @@ export default function PaymentScreen() {
                   </View>
 
                   <View style={styles.walletNote}>
-                    <Ionicons
-                      name="flash-outline"
-                      size={17}
-                      color="#E85CA8"
-                    />
+                    <Ionicons name="flash-outline" size={17} color="#E85CA8" />
                     <Text style={styles.walletNoteText}>
-                      Con Wallet el pago se confirma al instante y queda en custodia.
+                      Con Wallet el pago se confirma al instante y queda en
+                      custodia.
                     </Text>
                   </View>
                 </View>
@@ -553,11 +557,13 @@ export default function PaymentScreen() {
             >
               {isProcessingPayment ? (
                 <View style={styles.processingRow}>
-                    <Ionicons name="sync-outline" size={18} color="#FFFFFF" />
-                    <Text style={styles.payButtonText}>Procesando pago...</Text>
+                  <Ionicons name="sync-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.payButtonText}>Procesando pago...</Text>
                 </View>
               ) : (
-                <Text style={styles.payButtonText}>Pagar S/ {amounts.total}</Text>
+                <Text style={styles.payButtonText}>
+                  Pagar S/ {amounts.total}
+                </Text>
               )}
             </LinearGradient>
           </PressableScale>
@@ -1167,9 +1173,9 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   processingRow: {
-  flexDirection: "row",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 8,
-},
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
 });

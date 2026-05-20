@@ -12,7 +12,10 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 const opportunities = [
   {
@@ -35,6 +38,10 @@ const opportunities = [
 
 export default function CompanionHomeScreen() {
   const insets = useSafeAreaInsets();
+
+  const [availabilityStatus, setAvailabilityStatus] = useState<
+    "now" | "later" | "paused"
+  >("now");
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const translateAnim = useRef(new Animated.Value(28)).current;
@@ -71,6 +78,26 @@ export default function CompanionHomeScreen() {
       ]),
     ]).start();
   }, [fadeAnim, translateAnim, heroScale, bottomTranslate]);
+
+  const statusConfig = {
+    now: {
+      title: "Disponible ahora",
+      subtitle: "Recibiendo solicitudes en tiempo real",
+      dotColor: "#10B981",
+    },
+    later: {
+      title: "Disponible más tarde",
+      subtitle: "Aparecerás como disponible desde las 18:00",
+      dotColor: "#FACC15",
+    },
+    paused: {
+      title: "No disponible",
+      subtitle: "Modo silencio · no recibirás solicitudes",
+      dotColor: "#B8B3CC",
+    },
+  };
+
+  const currentStatus = statusConfig[availabilityStatus];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -129,7 +156,9 @@ export default function CompanionHomeScreen() {
                   </View>
                 </PressableScale>
 
-                <PressableScale onPress={() => router.push("/companion/notifications")}>
+                <PressableScale
+                  onPress={() => router.push("/companion/notifications")}
+                >
                   <View style={styles.circleButton}>
                     <View style={styles.notificationDot} />
                     <Ionicons
@@ -150,15 +179,23 @@ export default function CompanionHomeScreen() {
                 style={styles.statusCard}
               >
                 <View style={styles.statusTop}>
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <View style={styles.statusBadge}>
-                      <View style={styles.greenDot} />
+                      <View
+                        style={[
+                          styles.statusDynamicDot,
+                          { backgroundColor: currentStatus.dotColor },
+                        ]}
+                      />
                       <Text style={styles.statusBadgeText}>ESTADO</Text>
                     </View>
 
-                    <Text style={styles.statusTitle}>Disponible ahora</Text>
+                    <Text style={styles.statusTitle}>
+                      {currentStatus.title}
+                    </Text>
+
                     <Text style={styles.statusSubtitle}>
-                      Recibiendo solicitudes en tiempo real
+                      {currentStatus.subtitle}
                     </Text>
                   </View>
 
@@ -169,82 +206,164 @@ export default function CompanionHomeScreen() {
                 </View>
 
                 <View style={styles.availabilitySwitch}>
-                  <View style={styles.switchActive}>
-                    <Text style={styles.switchActiveText}>Ahora</Text>
-                  </View>
+                  <PressableScale
+                    onPress={() => setAvailabilityStatus("now")}
+                    style={styles.switchPressable}
+                  >
+                    <View
+                      style={[
+                        styles.switchOptionBase,
+                        availabilityStatus === "now" && styles.switchActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.switchText,
+                          availabilityStatus === "now" &&
+                            styles.switchActiveText,
+                        ]}
+                      >
+                        Ahora
+                      </Text>
+                    </View>
+                  </PressableScale>
 
-                  <View style={styles.switchOption}>
-                    <Text style={styles.switchText}>Más tarde</Text>
-                  </View>
+                  <PressableScale
+                    onPress={() => setAvailabilityStatus("later")}
+                    style={styles.switchPressable}
+                  >
+                    <View
+                      style={[
+                        styles.switchOptionBase,
+                        availabilityStatus === "later" && styles.switchActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.switchText,
+                          availabilityStatus === "later" &&
+                            styles.switchActiveText,
+                        ]}
+                      >
+                        Más tarde
+                      </Text>
+                    </View>
+                  </PressableScale>
 
-                  <View style={styles.switchOption}>
-                    <Text style={styles.switchText}>Pausar</Text>
-                  </View>
+                  <PressableScale
+                    onPress={() => setAvailabilityStatus("paused")}
+                    style={styles.switchPressable}
+                  >
+                    <View
+                      style={[
+                        styles.switchOptionBase,
+                        availabilityStatus === "paused" && styles.switchActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.switchText,
+                          availabilityStatus === "paused" &&
+                            styles.switchActiveText,
+                        ]}
+                      >
+                        Pausar
+                      </Text>
+                    </View>
+                  </PressableScale>
                 </View>
               </LinearGradient>
             </Animated.View>
 
             <View style={styles.metricsRow}>
-              <MetricCard active label="HOY" value="S/ 480" />
-              <MetricCard label="SEMANA" value="S/ 2.3k" />
-              <MetricCard label="CITAS" value="142" />
-              <MetricCard label="PROM." value="S/ 245" />
+              <PressableScale
+                onPress={() => router.push("/companion/earnings")}
+                style={styles.metricPressable}
+              >
+                <MetricCard active label="HOY" value="S/ 480" />
+              </PressableScale>
+
+              <PressableScale
+                onPress={() => router.push("/companion/earnings")}
+                style={styles.metricPressable}
+              >
+                <MetricCard label="SEMANA" value="S/ 2.3k" />
+              </PressableScale>
+
+              <PressableScale
+                onPress={() => router.push("/companion/history")}
+                style={styles.metricPressable}
+              >
+                <MetricCard label="CITAS" value="142" />
+              </PressableScale>
             </View>
 
-            <View style={styles.levelCard}>
-              <LinearGradient
-                colors={["#FCE7F3", "#EEF1FF"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.levelIcon}
-              >
-                <Ionicons name="diamond-outline" size={25} color="#E85CA8" />
-              </LinearGradient>
+            <PressableScale
+              onPress={() => router.push("/companion/reputation")}
+            >
+              <View style={styles.levelCard}>
+                <LinearGradient
+                  colors={["#FCE7F3", "#EEF1FF"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.levelIcon}
+                >
+                  <Ionicons name="diamond-outline" size={25} color="#E85CA8" />
+                </LinearGradient>
 
-              <View style={styles.levelInfo}>
-                <View style={styles.levelTopRow}>
-                  <Text style={styles.levelTitle}>Nivel Premium</Text>
+                <View style={styles.levelInfo}>
+                  <View style={styles.levelTopRow}>
+                    <Text style={styles.levelTitle}>Nivel Premium</Text>
 
-                  <View style={styles.verifiedPill}>
-                    <Ionicons
-                      name="shield-checkmark-outline"
-                      size={11}
-                      color="#10B981"
+                    <View style={styles.verifiedPill}>
+                      <Ionicons
+                        name="shield-checkmark-outline"
+                        size={11}
+                        color="#10B981"
+                      />
+                      <Text style={styles.verifiedText}>Verificada</Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.levelMeta}>
+                    ⭐ 4.9 · 142 citas · 92% aceptación
+                  </Text>
+
+                  <View style={styles.progressTrack}>
+                    <LinearGradient
+                      colors={["#6E7DFF", "#E85CA8"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.progressFill}
                     />
-                    <Text style={styles.verifiedText}>Verificada</Text>
                   </View>
                 </View>
 
-                <Text style={styles.levelMeta}>⭐ 4.9 · 142 citas · 92% aceptación</Text>
-
-                <View style={styles.progressTrack}>
-                  <LinearGradient
-                    colors={["#6E7DFF", "#E85CA8"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.progressFill}
-                  />
-                </View>
+                <Ionicons
+                  name="chevron-forward-outline"
+                  size={22}
+                  color="#6F6D91"
+                />
               </View>
+            </PressableScale>
 
-              <Ionicons name="chevron-forward-outline" size={20} color="#6F6D91" />
-            </View>
-
-            <View style={styles.quickRow}>
+            <View style={styles.quickActionsRow}>
               <QuickAction
-                icon="calendar-outline"
                 title="Agenda"
-                onPress={() => router.push("/companion/requests")}
+                icon="calendar-outline"
+                onPress={() => router.push("/companion/availability")}
               />
+
               <QuickAction
-                icon="options-outline"
                 title="Preferencias"
-                onPress={() => {}}
+                icon="options-outline"
+                onPress={() => router.push("/companion/preferences")}
               />
+
               <QuickAction
-                icon="wallet-outline"
                 title="Ganancias"
-                onPress={() => {}}
+                icon="wallet-outline"
+                onPress={() => router.push("/companion/earnings")}
               />
             </View>
 
@@ -252,14 +371,19 @@ export default function CompanionHomeScreen() {
               style={{ transform: [{ translateY: bottomTranslate }] }}
             >
               <View style={styles.nextCard}>
-                <View style={styles.nextIcon}>
+                <LinearGradient
+                  colors={["#EEF1FF", "#FCE7F3"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.nextIcon}
+                >
                   <Ionicons name="calendar-outline" size={22} color="#6E7DFF" />
-                </View>
+                </LinearGradient>
 
                 <View style={styles.nextInfo}>
                   <Text style={styles.nextLabel}>PRÓXIMO</Text>
                   <Text style={styles.nextTitle}>Cena · Daniel R.</Text>
-                  <Text style={styles.nextTime}>Hoy · 20:00 - 23:00</Text>
+                  <Text style={styles.nextMeta}>Hoy · 20:00–23:00</Text>
                 </View>
 
                 <PressableScale onPress={() => router.push("/companion/chat")}>
@@ -280,9 +404,13 @@ export default function CompanionHomeScreen() {
               <Text style={styles.sectionCount}>4 oportunidades</Text>
             </View>
 
-            <View style={styles.opportunityGrid}>
+            <View style={styles.opportunityRow}>
               {opportunities.map((item, index) => (
-                <OpportunityCard key={item.id} item={item} delay={index * 120} />
+                <OpportunityCard
+                  key={item.id}
+                  item={item}
+                  delay={index * 110}
+                />
               ))}
             </View>
           </Animated.View>
@@ -303,34 +431,51 @@ function MetricCard({
   value: string;
   active?: boolean;
 }) {
+  if (active) {
+    return (
+      <LinearGradient
+        colors={["#8B5CF6", "#E85CA8"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.metricCardActive}
+      >
+        <Text style={styles.metricLabelActive}>{label}</Text>
+        <Text style={styles.metricValueActive}>{value}</Text>
+      </LinearGradient>
+    );
+  }
+
   return (
-    <View style={[styles.metricCard, active && styles.metricCardActive]}>
-      <Text style={[styles.metricLabel, active && styles.metricLabelActive]}>
-        {label}
-      </Text>
-      <Text style={[styles.metricValue, active && styles.metricValueActive]}>
-        {value}
-      </Text>
+    <View style={styles.metricCard}>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={styles.metricValue}>{value}</Text>
     </View>
   );
 }
 
 function QuickAction({
-  icon,
   title,
+  icon,
   onPress,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
   title: string;
+  icon: keyof typeof Ionicons.glyphMap;
   onPress: () => void;
 }) {
   return (
-    <PressableScale onPress={onPress} style={styles.quickItem}>
-      <View style={styles.quickCard}>
-        <View style={styles.quickIcon}>
-          <Ionicons name={icon} size={21} color="#6E7DFF" />
+    <PressableScale onPress={onPress} style={styles.quickActionWrapper}>
+      <View style={styles.quickActionCard}>
+        <View style={styles.quickActionIcon}>
+          <Ionicons name={icon} size={23} color="#6E7DFF" />
         </View>
-        <Text style={styles.quickTitle}>{title}</Text>
+
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={styles.quickActionText}
+        >
+          {title}
+        </Text>
       </View>
     </PressableScale>
   );
@@ -351,7 +496,7 @@ function OpportunityCard({
   delay: number;
 }) {
   const opacity = useRef(new Animated.Value(0)).current;
-  const translate = useRef(new Animated.Value(22)).current;
+  const translate = useRef(new Animated.Value(18)).current;
   const scale = useRef(new Animated.Value(0.96)).current;
 
   useEffect(() => {
@@ -365,7 +510,7 @@ function OpportunityCard({
         Animated.spring(translate, {
           toValue: 0,
           friction: 7,
-          tension: 75,
+          tension: 70,
           useNativeDriver: true,
         }),
         Animated.spring(scale, {
@@ -382,26 +527,24 @@ function OpportunityCard({
 
   return (
     <Animated.View
-      style={[
-        styles.opportunityCardWrapper,
-        {
-          opacity,
-          transform: [{ translateY: translate }, { scale }],
-        },
-      ]}
+      style={{
+        flex: 1,
+        opacity,
+        transform: [{ translateY: translate }, { scale }],
+      }}
     >
       <PressableScale onPress={() => router.push("/companion/requests")}>
         <View style={styles.opportunityCard}>
-          <Ionicons
-            name={item.icon as keyof typeof Ionicons.glyphMap}
-            size={25}
-            color="#6E7DFF"
-          />
-
-          <View style={styles.opportunityContent}>
-            <Text style={styles.opportunityTitle}>{item.title}</Text>
-            <Text style={styles.opportunityLocation}>{item.location}</Text>
+          <View style={styles.opportunityIcon}>
+            <Ionicons
+              name={item.icon as keyof typeof Ionicons.glyphMap}
+              size={22}
+              color="#8B5CF6"
+            />
           </View>
+
+          <Text style={styles.opportunityTitle}>{item.title}</Text>
+          <Text style={styles.opportunityLocation}>{item.location}</Text>
 
           <View style={styles.opportunityBottom}>
             <Text style={styles.opportunityPrice}>{item.price}</Text>
@@ -418,9 +561,17 @@ function BottomNav() {
 
   const items = [
     { label: "Inicio", icon: "home-outline", route: "/companion/home" },
-    { label: "Solicitudes", icon: "clipboard-outline", route: "/companion/requests" },
+    {
+      label: "Solicitudes",
+      icon: "clipboard-outline",
+      route: "/companion/requests",
+    },
     { label: "Chat", icon: "chatbubble-outline", route: "/companion/chat" },
-    { label: "Avisos", icon: "notifications-outline", route: "/companion/notifications" },
+    {
+      label: "Avisos",
+      icon: "notifications-outline",
+      route: "/companion/notifications",
+    },
     { label: "Perfil", icon: "person-outline", route: "/companion/profile" },
   ];
 
@@ -466,7 +617,9 @@ function BottomNav() {
   };
 
   return (
-    <View style={[styles.bottomNavWrapper, { paddingBottom: insets.bottom + 2 }]}>
+    <View
+      style={[styles.bottomNavWrapper, { paddingBottom: insets.bottom + 2 }]}
+    >
       <View style={styles.bottomNav}>
         {items.map((item, index) => {
           const isActive = index === activeIndex;
@@ -622,10 +775,10 @@ const styles = StyleSheet.create({
   },
   statusCard: {
     width: "100%",
-    minHeight: 150,
+    minHeight: 154,
     borderRadius: 30,
     padding: 18,
-    marginBottom: 14,
+    marginBottom: 12,
     shadowColor: "#C56BE7",
     shadowOpacity: 0.18,
     shadowRadius: 22,
@@ -638,19 +791,18 @@ const styles = StyleSheet.create({
   statusTop: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 18,
+    gap: 12,
   },
   statusBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginBottom: 5,
+    marginBottom: 4,
   },
-  greenDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#10B981",
+  statusDynamicDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
   },
   statusBadgeText: {
     color: "#FFFFFF",
@@ -660,20 +812,21 @@ const styles = StyleSheet.create({
   statusTitle: {
     color: "#FFFFFF",
     fontSize: 23,
+    lineHeight: 28,
     fontWeight: "900",
   },
   statusSubtitle: {
-    color: "rgba(255,255,255,0.86)",
-    fontSize: 12,
+    color: "rgba(255,255,255,0.92)",
+    fontSize: 12.5,
     fontWeight: "700",
-    marginTop: 3,
+    marginTop: 4,
   },
   todayBox: {
     alignItems: "flex-end",
     justifyContent: "center",
   },
   todayText: {
-    color: "#FFFFFF",
+    color: "rgba(255,255,255,0.82)",
     fontSize: 10,
     fontWeight: "900",
   },
@@ -681,86 +834,108 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 24,
     fontWeight: "900",
+    marginTop: 4,
   },
   availabilitySwitch: {
-    height: 42,
-    borderRadius: 21,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: "rgba(255,255,255,0.18)",
     flexDirection: "row",
     alignItems: "center",
-    padding: 4,
+    padding: 5,
+    marginTop: 18,
   },
-  switchActive: {
+  switchPressable: {
     flex: 1,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "#FFFFFF",
+  },
+  switchOptionBase: {
+    height: 38,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  switchActive: {
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#17123B",
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    elevation: 3,
+  },
+  switchText: {
+    color: "rgba(255,255,255,0.88)",
+    fontSize: 12,
+    fontWeight: "900",
   },
   switchActiveText: {
     color: "#6E7DFF",
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  switchOption: {
-    flex: 1,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  switchText: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "900",
   },
   metricsRow: {
     flexDirection: "row",
-    gap: 8,
+    gap: 10,
     marginBottom: 14,
   },
-  metricCard: {
+  metricPressable: {
     flex: 1,
-    height: 58,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.88)",
-    alignItems: "center",
-    justifyContent: "center",
   },
   metricCardActive: {
-    backgroundColor: "#D45FD8",
+    width: "100%",
+    height: 64,
+    borderRadius: 24,
+    paddingHorizontal: 12,
+    justifyContent: "center",
   },
-  metricLabel: {
-    color: "#6F6D91",
-    fontSize: 10,
-    fontWeight: "900",
+  metricCard: {
+    width: "100%",
+    height: 64,
+    borderRadius: 24,
+    paddingHorizontal: 12,
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.9)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
   },
   metricLabelActive: {
-    color: "#FFFFFF",
-  },
-  metricValue: {
-    color: "#8B5CF6",
-    fontSize: 15,
+    color: "rgba(255,255,255,0.85)",
+    fontSize: 9,
     fontWeight: "900",
-    marginTop: 2,
   },
   metricValueActive: {
     color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "900",
+    marginTop: 3,
+  },
+  metricLabel: {
+    color: "#6F6D91",
+    fontSize: 9,
+    fontWeight: "900",
+  },
+  metricValue: {
+    color: "#8B5CF6",
+    fontSize: 16,
+    fontWeight: "900",
+    marginTop: 3,
   },
   levelCard: {
     minHeight: 78,
     borderRadius: 28,
-    padding: 14,
     backgroundColor: "rgba(255,255,255,0.9)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
+    padding: 14,
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 14,
   },
   levelIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 22,
+    width: 56,
+    height: 56,
+    borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 12,
@@ -772,21 +947,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 2,
+    marginBottom: 4,
   },
   levelTitle: {
     color: "#17123B",
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "900",
   },
   verifiedPill: {
+    height: 22,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    backgroundColor: "#DDF8EA",
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "#DDF8EA",
   },
   verifiedText: {
     color: "#10B981",
@@ -797,63 +972,69 @@ const styles = StyleSheet.create({
     color: "#6F6D91",
     fontSize: 11,
     fontWeight: "700",
-    marginBottom: 7,
+    marginBottom: 8,
   },
   progressTrack: {
-    height: 4,
+    height: 5,
     borderRadius: 999,
-    backgroundColor: "#F4E8FF",
+    backgroundColor: "#EEEAF6",
     overflow: "hidden",
   },
   progressFill: {
     width: "92%",
-    height: 4,
+    height: "100%",
     borderRadius: 999,
   },
-  quickRow: {
+  quickActionsRow: {
     flexDirection: "row",
     gap: 10,
     marginBottom: 14,
   },
-  quickItem: {
+  quickActionWrapper: {
     flex: 1,
   },
-  quickCard: {
-    height: 58,
-    borderRadius: 23,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    flexDirection: "row",
+  quickActionCard: {
+    height: 86,
+    borderRadius: 28,
+    backgroundColor: "rgba(255,255,255,0.92)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
     alignItems: "center",
     justifyContent: "center",
-    gap: 7,
+    paddingHorizontal: 6,
+    paddingVertical: 10,
   },
-  quickIcon: {
-    width: 31,
-    height: 31,
-    borderRadius: 12,
+  quickActionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 16,
     backgroundColor: "#F4F3FF",
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 7,
   },
-  quickTitle: {
+  quickActionText: {
     color: "#17123B",
     fontSize: 12,
     fontWeight: "900",
+    textAlign: "center",
+    maxWidth: "100%",
   },
   nextCard: {
-    minHeight: 74,
-    borderRadius: 26,
+    minHeight: 78,
+    borderRadius: 27,
     backgroundColor: "rgba(255,255,255,0.9)",
-    padding: 13,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
+    padding: 14,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 22,
   },
   nextIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 17,
-    backgroundColor: "#F4F3FF",
+    width: 48,
+    height: 48,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 12,
@@ -862,7 +1043,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   nextLabel: {
-    color: "#8B86A2",
+    color: "#7B7694",
     fontSize: 10,
     fontWeight: "900",
   },
@@ -872,16 +1053,16 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     marginTop: 2,
   },
-  nextTime: {
+  nextMeta: {
     color: "#6F6D91",
     fontSize: 11,
     fontWeight: "700",
     marginTop: 2,
   },
   chatButton: {
-    height: 34,
+    height: 36,
     paddingHorizontal: 15,
-    borderRadius: 17,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -892,8 +1073,8 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 12,
   },
   sectionTitle: {
@@ -904,24 +1085,28 @@ const styles = StyleSheet.create({
   sectionCount: {
     color: "#6F6D91",
     fontSize: 11,
-    fontWeight: "900",
+    fontWeight: "800",
   },
-  opportunityGrid: {
+  opportunityRow: {
     flexDirection: "row",
-    gap: 10,
-  },
-  opportunityCardWrapper: {
-    flex: 1,
+    gap: 12,
   },
   opportunityCard: {
     minHeight: 126,
     borderRadius: 24,
+    backgroundColor: "rgba(255,255,255,0.92)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
     padding: 14,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    justifyContent: "space-between",
   },
-  opportunityContent: {
-    marginTop: 12,
+  opportunityIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 13,
+    backgroundColor: "#F4F3FF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
   },
   opportunityTitle: {
     color: "#17123B",
@@ -931,17 +1116,18 @@ const styles = StyleSheet.create({
   opportunityLocation: {
     color: "#6F6D91",
     fontSize: 11,
-    fontWeight: "700",
-    marginTop: 2,
+    fontWeight: "600",
+    marginTop: 3,
   },
   opportunityBottom: {
+    marginTop: 14,
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "flex-end",
   },
   opportunityPrice: {
     color: "#C25CE7",
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "900",
   },
   opportunityTime: {

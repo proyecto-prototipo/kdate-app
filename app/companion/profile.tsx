@@ -1,3 +1,6 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   Animated,
@@ -9,10 +12,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 export default function CompanionProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -46,8 +49,8 @@ export default function CompanionProfileScreen() {
       route: "/companion/earnings",
     },
     {
-      label: "Disponibilidad",
-      subtitle: "Horarios y estado para recibir solicitudes",
+      label: "Agenda",
+      subtitle: "Horarios disponibles y reservas confirmadas",
       icon: "calendar-outline",
       route: "/companion/availability",
     },
@@ -107,11 +110,13 @@ export default function CompanionProfileScreen() {
                 <Text style={styles.headerTitle}>Mi perfil</Text>
               </View>
 
-              <PressableScale onPress={() => router.push("/companion/settings")}>
+              <PressableScale
+                onPress={() => router.push("/companion/settings")}
+              >
                 <View style={styles.settingsButton}>
-                    <Ionicons name="settings-outline" size={22} color="#17123B" />
+                  <Ionicons name="settings-outline" size={22} color="#17123B" />
                 </View>
-            </PressableScale>
+              </PressableScale>
             </View>
 
             <LinearGradient
@@ -196,50 +201,50 @@ export default function CompanionProfileScreen() {
             </LinearGradient>
 
             <View style={styles.statusCard}>
-            <View style={styles.statusLeft}>
+              <View style={styles.statusLeft}>
                 <View
-                style={[
+                  style={[
                     styles.statusIcon,
                     !isAvailable && styles.statusIconInactive,
-                ]}
+                  ]}
                 >
-                <View
+                  <View
                     style={[
-                    styles.onlineDot,
-                    !isAvailable && styles.offlineDot,
+                      styles.onlineDot,
+                      !isAvailable && styles.offlineDot,
                     ]}
-                />
+                  />
                 </View>
 
                 <View>
-                <Text style={styles.statusTitle}>
+                  <Text style={styles.statusTitle}>
                     {isAvailable ? "Disponible ahora" : "No disponible"}
-                </Text>
+                  </Text>
 
-                <Text style={styles.statusSubtitle}>
+                  <Text style={styles.statusSubtitle}>
                     {isAvailable
-                    ? "Recibiendo solicitudes en tiempo real"
-                    : "No recibirás solicitudes por el momento"}
-                </Text>
+                      ? "Recibiendo solicitudes en tiempo real"
+                      : "No recibirás solicitudes por el momento"}
+                  </Text>
                 </View>
-            </View>
+              </View>
 
-            <PressableScale onPress={() => setIsAvailable(!isAvailable)}>
+              <PressableScale onPress={() => setIsAvailable(!isAvailable)}>
                 <LinearGradient
-                colors={
+                  colors={
                     isAvailable
-                    ? ["#6E7DFF", "#E85CA8"]
-                    : ["#8B86A2", "#6F6D91"]
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.statusButton}
+                      ? ["#6E7DFF", "#E85CA8"]
+                      : ["#8B86A2", "#6F6D91"]
+                  }
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.statusButton}
                 >
-                <Text style={styles.statusButtonText}>
+                  <Text style={styles.statusButtonText}>
                     {isAvailable ? "Pausar" : "Activar"}
-                </Text>
+                  </Text>
                 </LinearGradient>
-            </PressableScale>
+              </PressableScale>
             </View>
 
             <View style={styles.sectionHeader}>
@@ -371,7 +376,9 @@ function BottomNav() {
   };
 
   return (
-    <View style={[styles.bottomNavWrapper, { paddingBottom: insets.bottom + 2 }]}>
+    <View
+      style={[styles.bottomNavWrapper, { paddingBottom: insets.bottom + 2 }]}
+    >
       <View style={styles.bottomNav}>
         {items.map((item, index) => {
           const isActive = index === activeIndex;

@@ -1,3 +1,6 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   Pressable,
@@ -9,10 +12,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 export default function CompanionSettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -85,7 +88,9 @@ export default function CompanionSettingsScreen() {
 
             <Text style={styles.headerTitle}>Configuración</Text>
 
-            <Pressable onPress={editMode ? handleSave : () => setEditMode(true)}>
+            <Pressable
+              onPress={editMode ? handleSave : () => setEditMode(true)}
+            >
               <View style={styles.headerAction}>
                 <Text style={styles.headerActionText}>
                   {editMode ? "Guardar" : "Editar"}
@@ -281,7 +286,11 @@ export default function CompanionSettingsScreen() {
 
             <View style={styles.inputGroup}>
               <View style={styles.inputLabelRow}>
-                <Ionicons name="help-circle-outline" size={16} color="#6E7DFF" />
+                <Ionicons
+                  name="help-circle-outline"
+                  size={16}
+                  color="#6E7DFF"
+                />
                 <Text style={styles.inputLabel}>Asunto</Text>
               </View>
 
@@ -473,11 +482,7 @@ function PolicyItem({
           </View>
         </View>
 
-        <Ionicons
-          name="chevron-forward-outline"
-          size={18}
-          color="#6F6D91"
-        />
+        <Ionicons name="chevron-forward-outline" size={18} color="#6F6D91" />
       </View>
     </Pressable>
   );

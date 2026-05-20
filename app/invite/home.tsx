@@ -1,21 +1,23 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   FlatList,
   Image,
   ImageBackground,
-  Platform,
   Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
-  View,
+  View
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { useTheme } from "../../context/ThemeContext";
 
 const activities = [
@@ -115,7 +117,10 @@ export default function InviteHomeScreen() {
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ ...styles.scrollContent, paddingBottom: 120 }} 
+          contentContainerStyle={{
+            ...styles.scrollContent,
+            paddingBottom: 120,
+          }}
         >
           <Animated.View
             style={[
@@ -137,7 +142,7 @@ export default function InviteHomeScreen() {
 
                 <View>
                   <Text style={styles.modeText}>MODO INVITAR</Text>
-                  <Text style={styles.greeting}>Hola, Camila</Text>
+                  <Text style={styles.greeting}>Hola, Daniel</Text>
                 </View>
               </View>
 
@@ -152,10 +157,16 @@ export default function InviteHomeScreen() {
                   </View>
                 </PressableScale>
 
-                <PressableScale onPress={() => router.push("/invite/notifications")}>
+                <PressableScale
+                  onPress={() => router.push("/invite/notifications")}
+                >
                   <View style={styles.circleButton}>
                     <View style={styles.notificationDot} />
-                    <Ionicons name="notifications-outline" size={21} color="#17123B" />
+                    <Ionicons
+                      name="notifications-outline"
+                      size={21}
+                      color="#17123B"
+                    />
                   </View>
                 </PressableScale>
               </View>
@@ -177,7 +188,9 @@ export default function InviteHomeScreen() {
                       size={13}
                       color="#FFFFFF"
                     />
-                    <Text style={styles.heroBadgeText}>EXPERIENCIA PREMIUM</Text>
+                    <Text style={styles.heroBadgeText}>
+                      EXPERIENCIA PREMIUM
+                    </Text>
                   </View>
 
                   <Text style={styles.heroTitle}>
@@ -438,7 +451,11 @@ function BottomNav() {
     { label: "Inicio", icon: "home-outline", route: "/invite/home" },
     { label: "Buscar", icon: "search-outline", route: "/invite/search" },
     { label: "Chat", icon: "chatbubble-outline", route: "/invite/chat" },
-    { label: "Avisos", icon: "notifications-outline", route: "/invite/notifications" },
+    {
+      label: "Avisos",
+      icon: "notifications-outline",
+      route: "/invite/notifications",
+    },
     { label: "Perfil", icon: "person-outline", route: "/invite/profile" },
   ];
 
@@ -483,12 +500,9 @@ function BottomNav() {
     router.push(route);
   };
 
-   return (
+  return (
     <View
-      style={[
-        styles.bottomNavWrapper,
-        { paddingBottom: insets.bottom + 2 }, 
-      ]}
+      style={[styles.bottomNavWrapper, { paddingBottom: insets.bottom + 2 }]}
     >
       <View style={styles.bottomNav}>
         {items.map((item, index) => {
@@ -588,9 +602,9 @@ const styles = StyleSheet.create({
     paddingBottom: 110,
   },
   container: {
-  width: "100%",
-  paddingHorizontal: 24,
-},
+    width: "100%",
+    paddingHorizontal: 24,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -878,7 +892,6 @@ const styles = StyleSheet.create({
     left: 18,
     right: 18,
     bottom: 18,
-    
   },
   bottomNav: {
     height: 66,
