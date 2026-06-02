@@ -1,3 +1,6 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -15,51 +18,29 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
-
 const IS_DEMO_TIME = true;
-
-// Demo rápida: 10 segundos simulan la cita completa.
-// Producción: 7200 segundos = 2 horas.
 const CONTRACTED_SECONDS = IS_DEMO_TIME ? 10 : 7200;
 
 const EXTENSION_OPTIONS = [
-  {
-    label: "15 min",
-    minutes: 15,
-    demoSeconds: 5,
-    price: "S/ 45",
-  },
-  {
-    label: "30 min",
-    minutes: 30,
-    demoSeconds: 10,
-    price: "S/ 80",
-  },
-  {
-    label: "60 min",
-    minutes: 60,
-    demoSeconds: 15,
-    price: "S/ 150",
-  },
+  { label: "15 min", minutes: 15, demoSeconds: 5, price: "S/ 45" },
+  { label: "30 min", minutes: 30, demoSeconds: 10, price: "S/ 80" },
+  { label: "60 min", minutes: 60, demoSeconds: 15, price: "S/ 150" },
 ];
 
 type DateStatus =
-  | "Cita confirmada"
   | "Esperando confirmación de llegada"
-  | "Llegada parcial"
+  | "QR listo para validar"
+  | "QR validado"
   | "Cita en curso"
   | "Tiempo cumplido"
   | "Extendida"
   | "Finalizada";
 
-export default function CheckinScreen() {
+export default function InviteDateActiveScreen() {
   const insets = useSafeAreaInsets();
 
   const [clientArrived, setClientArrived] = useState(false);
-  const [companionArrived, setCompanionArrived] = useState(false);
+  const [qrValidatedByCompanion, setQrValidatedByCompanion] = useState(false);
   const [dateStarted, setDateStarted] = useState(false);
   const [dateFinished, setDateFinished] = useState(false);
 
@@ -69,10 +50,12 @@ export default function CheckinScreen() {
   const [extraLabel, setExtraLabel] = useState("");
   const [extraCost, setExtraCost] = useState("S/ 0");
 
+  const [showClientLoader, setShowClientLoader] = useState(false);
+  const [showQrLoader, setShowQrLoader] = useState(false);
   const [showExtendModal, setShowExtendModal] = useState(false);
   const [showSosModal, setShowSosModal] = useState(false);
-  const [showClientLoader, setShowClientLoader] = useState(false);
-  const [showCompanionLoader, setShowCompanionLoader] = useState(false);
+
+  const qrCode = "KDATE-QR-2948";
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const translateAnim = useRef(new Animated.Value(26)).current;
@@ -111,7 +94,7 @@ export default function CheckinScreen() {
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulseScale, {
-          toValue: 1.08,
+          toValue: 1.06,
           duration: 850,
           useNativeDriver: true,
         }),
@@ -140,22 +123,19 @@ export default function CheckinScreen() {
   }, [fadeAnim, translateAnim, cardScale, pulseScale, glowOpacity]);
 
   useEffect(() => {
-    if (clientArrived && companionArrived && !dateStarted) {
+    if (clientArrived && qrValidatedByCompanion && !dateStarted) {
       setDateStarted(true);
       setStartedAtLabel(getCurrentTime());
       setElapsedSeconds(0);
     }
-  }, [clientArrived, companionArrived, dateStarted]);
+  }, [clientArrived, qrValidatedByCompanion, dateStarted]);
 
   useEffect(() => {
     if (!dateStarted || dateFinished) return;
 
     const timer = setInterval(() => {
       setElapsedSeconds((prev) => {
-        if (prev >= totalSeconds) {
-          return totalSeconds;
-        }
-
+        if (prev >= totalSeconds) return totalSeconds;
         return prev + 1;
       });
     }, 1000);
@@ -165,10 +145,13 @@ export default function CheckinScreen() {
 
   function getDateStatus(): DateStatus {
     if (dateFinished) return "Finalizada";
+    if (dateStarted && extraSeconds > 0 && elapsedSeconds < totalSeconds) {
+      return "Extendida";
+    }
     if (dateStarted && timeCompleted) return "Tiempo cumplido";
-    if (dateStarted && extraSeconds > 0) return "Extendida";
     if (dateStarted) return "Cita en curso";
-    if (clientArrived || companionArrived) return "Llegada parcial";
+    if (clientArrived && qrValidatedByCompanion) return "QR validado";
+    if (clientArrived) return "QR listo para validar";
     return "Esperando confirmación de llegada";
   }
 
@@ -184,11 +167,10 @@ export default function CheckinScreen() {
     const minutes = Math.floor((total % 3600) / 60);
     const seconds = total % 60;
 
-    const hh = String(hours).padStart(2, "0");
-    const mm = String(minutes).padStart(2, "0");
-    const ss = String(seconds).padStart(2, "0");
-
-    return `${hh}:${mm}:${ss}`;
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(
+      2,
+      "0",
+    )}:${String(seconds).padStart(2, "0")}`;
   }
 
   function handleConfirmClientArrival() {
@@ -202,15 +184,15 @@ export default function CheckinScreen() {
     }, 900);
   }
 
-  function handleSimulateCompanionArrival() {
-    if (companionArrived) return;
+  function handleSimulateQrValidated() {
+    if (!clientArrived || qrValidatedByCompanion) return;
 
-    setShowCompanionLoader(true);
+    setShowQrLoader(true);
 
     setTimeout(() => {
-      setCompanionArrived(true);
-      setShowCompanionLoader(false);
-    }, 900);
+      setQrValidatedByCompanion(true);
+      setShowQrLoader(false);
+    }, 1100);
   }
 
   function handleExtendTime(
@@ -240,11 +222,13 @@ export default function CheckinScreen() {
     setDateFinished(true);
   }
 
-  function handleGoToChat() {
-    router.push("/invite/chat");
-  }
-
   const showFinalWarning =
+    dateStarted &&
+    !dateFinished &&
+    remainingSeconds <= 15 &&
+    remainingSeconds > 5;
+
+  const showCriticalWarning =
     dateStarted &&
     !dateFinished &&
     remainingSeconds <= 5 &&
@@ -254,7 +238,7 @@ export default function CheckinScreen() {
     dateStarted && !dateFinished && timeCompleted;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["left", "right", "bottom"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <StatusBar
         barStyle="dark-content"
         translucent
@@ -262,8 +246,8 @@ export default function CheckinScreen() {
       />
 
       <LinearGradient
-        colors={["#EEF1FF", "#F9F4FF", "#F8CFE1"]}
-        locations={[0, 0.48, 1]}
+        colors={["#EEF1FF", "#F9F2FF", "#F8CFE1"]}
+        locations={[0, 0.45, 1]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.gradient}
@@ -273,30 +257,27 @@ export default function CheckinScreen() {
           contentContainerStyle={[
             styles.scrollContent,
             {
-              paddingTop: insets.top + 4,
-              paddingBottom: insets.bottom + 24,
+              paddingTop: insets.top + 16,
+              paddingBottom: insets.bottom + 34,
             },
           ]}
         >
           <Animated.View
-            style={[
-              styles.container,
-              {
-                opacity: fadeAnim,
-                transform: [{ translateY: translateAnim }],
-              },
-            ]}
+            style={{
+              opacity: fadeAnim,
+              transform: [{ translateY: translateAnim }],
+            }}
           >
-            <View style={styles.topBar}>
+            <View style={styles.header}>
               <PressableScale onPress={() => router.back()}>
                 <View style={styles.backButton}>
                   <Ionicons name="chevron-back" size={24} color="#17123B" />
                 </View>
               </PressableScale>
 
-              <Text style={styles.topTitle}>Check-in</Text>
+              <Text style={styles.headerTitle}>Seguimiento de cita</Text>
 
-              <PressableScale onPress={handleGoToChat}>
+              <PressableScale onPress={() => router.push("/invite/chat")}>
                 <View style={styles.chatButton}>
                   <Ionicons
                     name="chatbubble-outline"
@@ -321,24 +302,23 @@ export default function CheckinScreen() {
                 style={styles.heroCard}
               >
                 <View style={styles.heroTop}>
-                  <View style={styles.statusPill}>
+                  <View style={styles.statusBadge}>
                     <View
                       style={[
                         styles.statusDot,
                         dateStarted && !dateFinished && styles.statusDotLive,
-                        dateFinished && styles.statusDotFinished,
                       ]}
                     />
-                    <Text style={styles.statusPillText}>{status}</Text>
+                    <Text style={styles.statusBadgeText}>{status}</Text>
                   </View>
 
-                  <View style={styles.protectedPill}>
+                  <View style={styles.safePill}>
                     <Ionicons
                       name="shield-checkmark"
                       size={14}
                       color="#FFFFFF"
                     />
-                    <Text style={styles.protectedText}>Protegida</Text>
+                    <Text style={styles.safePillText}>Protegida</Text>
                   </View>
                 </View>
 
@@ -357,7 +337,7 @@ export default function CheckinScreen() {
                   <View style={styles.connectionBox}>
                     <View style={styles.connectionLine} />
                     <View style={styles.connectionIcon}>
-                      <Ionicons name="heart" size={15} color="#E85CA8" />
+                      <Ionicons name="qr-code" size={15} color="#E85CA8" />
                     </View>
                   </View>
 
@@ -369,52 +349,66 @@ export default function CheckinScreen() {
                       style={styles.personImage}
                     />
                     <Text style={styles.personName}>Valentina</Text>
-                    <ArrivalPill confirmed={companionArrived} />
+                    <ArrivalPill
+                      confirmed={qrValidatedByCompanion}
+                      label="QR"
+                    />
                   </View>
                 </View>
 
-                <Animated.View
-                  style={[
-                    styles.heroIconWrap,
-                    {
-                      transform: [{ scale: pulseScale }],
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={
-                      dateFinished
-                        ? "checkmark-done-outline"
-                        : dateStarted
-                          ? "timer-outline"
-                          : "checkmark-circle-outline"
-                    }
-                    size={42}
-                    color="#FFFFFF"
-                  />
-                </Animated.View>
-
                 <Text style={styles.heroTitle}>
-                  {dateFinished
-                    ? "Encuentro finalizado"
-                    : dateStarted
-                      ? "Cita en curso"
-                      : clientArrived || companionArrived
-                        ? "Llegada parcial"
-                        : "Esperando llegadas"}
+                  {dateStarted ? "Cita en curso" : "Check-in con QR"}
                 </Text>
 
                 <Text style={styles.heroSubtitle}>
-                  {dateFinished
-                    ? "La cita fue completada correctamente. El pago quedará procesado según las reglas de KDate."
-                    : dateStarted
-                      ? "Ambas llegadas fueron confirmadas. El cronómetro ya está activo y la cita se encuentra en seguimiento."
-                      : clientArrived
-                        ? "Tu llegada ya fue confirmada. Falta que Valentina confirme para iniciar el cronómetro."
-                        : "Confirma tu llegada cuando estés en el lugar acordado. La cita solo iniciará cuando ambas personas confirmen."}
+                  {dateStarted
+                    ? "El QR fue validado y el cronómetro ya está activo."
+                    : clientArrived
+                      ? "Muestra tu QR a Valentina para que lo escanee desde su app."
+                      : "Confirma tu llegada para generar el QR de validación."}
                 </Text>
               </LinearGradient>
             </Animated.View>
+
+            <View style={styles.qrGuideCard}>
+              <View style={styles.qrGuideIcon}>
+                <Ionicons name="qr-code-outline" size={24} color="#6E7DFF" />
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <Text style={styles.qrGuideTitle}>Código QR de validación</Text>
+                <Text style={styles.qrGuideText}>
+                  Este QR confirma que estás presente. Muéstraselo a Valentina
+                  para que lo escanee desde el modo “Quiero acompañar”.
+                </Text>
+              </View>
+            </View>
+
+            {clientArrived && !qrValidatedByCompanion ? (
+              <QrValidationCard qrCode={qrCode} />
+            ) : null}
+
+            {qrValidatedByCompanion ? (
+              <View style={styles.qrValidatedCard}>
+                <View style={styles.qrValidatedIcon}>
+                  <Ionicons
+                    name="checkmark-done-outline"
+                    size={22}
+                    color="#10B981"
+                  />
+                </View>
+
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.qrValidatedTitle}>
+                    QR validado correctamente
+                  </Text>
+                  <Text style={styles.qrValidatedText}>
+                    Valentina escaneó tu código. La presencia de ambos fue
+                    confirmada y la cita inició automáticamente.
+                  </Text>
+                </View>
+              </View>
+            ) : null}
 
             <View style={styles.timerCard}>
               <View style={styles.timerHeader}>
@@ -422,10 +416,10 @@ export default function CheckinScreen() {
                   <Text style={styles.timerLabel}>
                     {dateStarted ? "Cronómetro activo" : "Cronómetro bloqueado"}
                   </Text>
-                  <Text style={styles.timerNote}>
+                  <Text style={styles.timerSubLabel}>
                     {dateStarted
                       ? `Inicio: ${startedAtLabel}`
-                      : "El tiempo inicia cuando ambas personas confirman llegada."}
+                      : "Iniciará cuando tu llegada y el QR estén validados"}
                   </Text>
                 </View>
 
@@ -433,16 +427,22 @@ export default function CheckinScreen() {
                   <Ionicons
                     name={dateStarted ? "timer-outline" : "lock-closed-outline"}
                     size={22}
-                    color="#A855F7"
+                    color="#6E7DFF"
                   />
                 </View>
               </View>
 
-              <View style={styles.timerDigitalBox}>
-                <Text style={styles.timerValue}>
+              <Animated.View
+                style={[
+                  styles.digitalTimerBox,
+                  dateStarted &&
+                    !dateFinished && { transform: [{ scale: pulseScale }] },
+                ]}
+              >
+                <Text style={styles.digitalTimer}>
                   {dateStarted ? formatTime(elapsedSeconds) : "00:00:00"}
                 </Text>
-              </View>
+              </Animated.View>
 
               <View style={styles.progressTrack}>
                 <View
@@ -460,11 +460,11 @@ export default function CheckinScreen() {
                   Restante: {formatTime(remainingSeconds)}
                 </Text>
 
-                <Text style={styles.extraText}>
-                  {extraSeconds > 0
-                    ? `Extendida ${extraLabel}`
-                    : "Sin extensión"}
-                </Text>
+                {extraSeconds > 0 ? (
+                  <Text style={styles.extraText}>Extendida {extraLabel}</Text>
+                ) : (
+                  <Text style={styles.extraText}>Sin extensión</Text>
+                )}
               </View>
             </View>
 
@@ -477,6 +477,15 @@ export default function CheckinScreen() {
               />
             ) : null}
 
+            {showCriticalWarning ? (
+              <WarningBanner
+                icon="alert-circle-outline"
+                title="Últimos segundos disponibles"
+                text="La cita está a punto de cumplir el tiempo contratado. Decide si deseas extender o esperar la habilitación de finalizar."
+                type="danger"
+              />
+            ) : null}
+
             {showTimeCompletedWarning ? (
               <WarningBanner
                 icon="checkmark-circle-outline"
@@ -486,69 +495,26 @@ export default function CheckinScreen() {
               />
             ) : null}
 
-            <View style={styles.infoCard}>
-              <View style={styles.infoHeader}>
-                <LinearGradient
-                  colors={["#F2F2FF", "#FFF1FB"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.infoIconWrap}
-                >
-                  <Ionicons
-                    name="restaurant-outline"
-                    size={22}
-                    color="#A855F7"
-                  />
-                </LinearGradient>
-
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.infoLabel}>DETALLES DEL ENCUENTRO</Text>
-                  <Text style={styles.infoTitle}>Cena gourmet · Hoy 20:00</Text>
-                </View>
-              </View>
-
-              <InfoRow
-                icon="location-outline"
-                label="Lugar"
-                value="Astrid & Gastón, San Isidro"
-                color="#7C3AED"
-              />
-
-              <InfoRow
-                icon="person-heart-outline"
-                label="Acompañante"
-                value="Valentina · Verificada"
-                color="#E85CA8"
-              />
-
-              <InfoRow
-                icon="time-outline"
-                label="Duración"
-                value={IS_DEMO_TIME ? "10 segundos demo" : "2 horas"}
-                color="#F43F5E"
-              />
-            </View>
-
             <View style={styles.arrivalCard}>
-              <Text style={styles.sectionTitle}>Estado de llegada</Text>
+              <Text style={styles.sectionTitle}>Estado de validación</Text>
 
               <ArrivalRow
                 label="Tú"
-                subtitle="Cliente"
+                subtitle="Cliente · llegada confirmada"
                 confirmed={clientArrived}
               />
 
               <ArrivalRow
                 label="Valentina"
-                subtitle="Acompañante"
-                confirmed={companionArrived}
+                subtitle="Acompañante · escaneo QR"
+                confirmed={qrValidatedByCompanion}
                 noBorder
               />
 
               {!dateStarted ? (
                 <Text style={styles.arrivalNote}>
-                  La cita no iniciará hasta que ambas personas confirmen su
-                  llegada.
+                  La cita no iniciará hasta que confirmes tu llegada y Valentina
+                  escanee tu QR desde el modo acompañante.
                 </Text>
               ) : null}
             </View>
@@ -556,17 +522,22 @@ export default function CheckinScreen() {
             <View style={styles.rulesCard}>
               <RuleNotice
                 title="Importante"
-                text="La cita solo comenzará cuando ambas personas confirmen su llegada."
+                text="La cita solo comenzará cuando confirmes tu llegada y la acompañante escanee tu QR."
               />
 
               <RuleNotice
-                title="Nota"
-                text="Si solo una persona confirma llegada, el tiempo no comenzará a correr."
+                title="¿Para qué sirve el QR?"
+                text="El QR evita inicios falsos y valida que ambos estén físicamente en el punto de encuentro."
+              />
+
+              <RuleNotice
+                title="Lector QR"
+                text="La acompañante usa su lector desde el modo “Quiero acompañar” para validar tu código."
               />
 
               <RuleNotice
                 title="Regla de inicio"
-                text="Ambas confirmaciones son obligatorias para activar el cronómetro."
+                text="El cronómetro se activa automáticamente cuando tu llegada y el escaneo QR estén confirmados."
               />
 
               <RuleNotice
@@ -576,79 +547,62 @@ export default function CheckinScreen() {
 
               <RuleNotice
                 title="Tiempo adicional"
-                text="Si la cita supera la duración contratada, debe aprobarse una extensión para continuar con el servicio."
+                text="Si desean continuar después del tiempo contratado, deberán aprobar una extensión."
                 noBorder
               />
             </View>
 
             <View style={styles.timelineCard}>
-              <Text style={styles.timelineTitle}>Estado de la cita</Text>
+              <Text style={styles.sectionTitle}>Flujo de check-in</Text>
 
               <TimelineItem
                 active
                 icon="checkmark-circle-outline"
                 title="Reserva confirmada"
-                description="El pago y los detalles fueron validados."
+                description="El pago y los detalles de la cita fueron validados."
               />
 
               <TimelineItem
                 active={clientArrived}
                 icon="location-outline"
-                title="Tu llegada confirmada"
+                title="Tu llegada"
                 description={
                   clientArrived
-                    ? "Ya confirmaste que estás en el punto de encuentro."
-                    : "Confirma cuando llegues al lugar acordado."
+                    ? "Confirmaste que ya estás en el punto de encuentro."
+                    : "Confirma tu llegada cuando estés en el lugar acordado."
                 }
               />
 
               <TimelineItem
-                active={companionArrived}
-                icon="person-heart-outline"
-                title="Llegada de Valentina"
+                active={qrValidatedByCompanion}
+                icon="qr-code-outline"
+                title="QR validado por Valentina"
                 description={
-                  companionArrived
-                    ? "La acompañante confirmó su llegada."
-                    : "Esperando confirmación de la acompañante."
+                  qrValidatedByCompanion
+                    ? "La acompañante escaneó tu QR y validó el check-in."
+                    : "Muestra tu QR a Valentina para que lo escanee desde su app."
                 }
               />
 
               <TimelineItem
                 active={dateStarted}
                 icon="timer-outline"
-                title="Encuentro iniciado"
+                title="Cronómetro activo"
                 description={
                   dateStarted
-                    ? "El tiempo de la cita ya está corriendo."
-                    : "Iniciará automáticamente con ambas llegadas confirmadas."
+                    ? "La cita ya está en curso."
+                    : "El tiempo iniciará automáticamente luego de validar el QR."
                 }
-              />
-
-              <TimelineItem
-                active={dateFinished}
-                icon="flag-outline"
-                title="Cita finalizada"
-                description={
-                  dateFinished
-                    ? "El servicio fue completado correctamente."
-                    : "Se habilitará cuando se cumpla el tiempo contratado."
-                }
+                noBorder
               />
             </View>
 
             <View style={styles.actionCard}>
               {!clientArrived ? (
-                <Animated.View
-                  style={[
-                    styles.glowWrapper,
-                    {
-                      opacity: glowOpacity,
-                    },
-                  ]}
-                >
+                <Animated.View style={{ opacity: glowOpacity }}>
                   <PressableScale onPress={handleConfirmClientArrival}>
                     <LinearGradient
-                      colors={["#5E73F2", "#E85CA8"]}
+                      colors={["#6E7DFF", "#E85CA8"]}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.primaryButton}
@@ -660,50 +614,62 @@ export default function CheckinScreen() {
                       ) : (
                         <>
                           <Ionicons
-                            name="checkmark-circle-outline"
+                            name="location-outline"
                             size={20}
                             color="#FFFFFF"
                           />
                           <Text style={styles.primaryButtonText}>
-                            Llegada confirmada
+                            Confirmar mi llegada
                           </Text>
                         </>
                       )}
                     </LinearGradient>
                   </PressableScale>
                 </Animated.View>
-              ) : !companionArrived ? (
+              ) : !qrValidatedByCompanion ? (
                 <View>
                   <View style={styles.waitingBox}>
                     <Ionicons
-                      name="hourglass-outline"
-                      size={22}
+                      name="qr-code-outline"
+                      size={24}
                       color="#8B5CF6"
                     />
                     <Text style={styles.waitingTitle}>
-                      Tu llegada ya fue confirmada
+                      Tu QR está listo para validar
                     </Text>
                     <Text style={styles.waitingText}>
-                      Falta que Valentina confirme su llegada para activar el
-                      cronómetro de la cita.
+                      Muéstrale este código a Valentina. Cuando lo escanee, la
+                      cita iniciará automáticamente.
                     </Text>
                   </View>
 
-                  <PressableScale onPress={handleSimulateCompanionArrival}>
-                    <View style={styles.simulateButton}>
-                      {showCompanionLoader ? (
-                        <Text style={styles.simulateButtonText}>
-                          Esperando confirmación...
+                  <PressableScale onPress={handleSimulateQrValidated}>
+                    <LinearGradient
+                      colors={["#6E7DFF", "#E85CA8"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.primaryButton}
+                    >
+                      {showQrLoader ? (
+                        <Text style={styles.primaryButtonText}>
+                          Validando QR...
                         </Text>
                       ) : (
-                        <Text style={styles.simulateButtonText}>
-                          Simular confirmación de Valentina
-                        </Text>
+                        <>
+                          <Ionicons
+                            name="scan-outline"
+                            size={20}
+                            color="#FFFFFF"
+                          />
+                          <Text style={styles.primaryButtonText}>
+                            Simular QR escaneado por Valentina
+                          </Text>
+                        </>
                       )}
-                    </View>
+                    </LinearGradient>
                   </PressableScale>
                 </View>
-              ) : dateStarted && !dateFinished ? (
+              ) : (
                 <View style={styles.startedBox}>
                   <Ionicons
                     name="checkmark-done-circle-outline"
@@ -711,26 +677,27 @@ export default function CheckinScreen() {
                     color="#10B981"
                   />
                   <Text style={styles.startedTitle}>
-                    Ambas llegadas confirmadas
+                    Check-in completado correctamente
                   </Text>
                   <Text style={styles.startedText}>
-                    La cita inició automáticamente y el cronómetro está activo.
+                    El QR fue aprobado. La cita inició automáticamente y el
+                    cronómetro está activo.
                   </Text>
                 </View>
-              ) : null}
+              )}
 
               <View style={styles.actionGrid}>
                 <PressableScale
                   onPress={() => setShowExtendModal(true)}
                   style={{ flex: 1 }}
                 >
-                  <View style={styles.secondaryActionButton}>
+                  <View style={styles.secondaryButton}>
                     <Ionicons
                       name="add-circle-outline"
                       size={20}
                       color="#6E7DFF"
                     />
-                    <Text style={styles.secondaryActionText}>
+                    <Text style={styles.secondaryButtonText}>
                       Extender tiempo
                     </Text>
                   </View>
@@ -756,73 +723,52 @@ export default function CheckinScreen() {
                   <Ionicons
                     name="lock-closed-outline"
                     size={18}
-                    color="#6F6D91"
+                    color="#8B86A2"
                   />
                   <Text style={styles.lockedFinishText}>
                     Aún no puedes finalizar la cita. Esta opción se habilitará
-                    cuando se complete el tiempo contratado.
+                    al completar el tiempo contratado.
                   </Text>
                 </View>
               ) : null}
 
-              {canFinish && !dateFinished ? (
+              {canFinish ? (
                 <PressableScale onPress={handleFinishDate}>
                   <LinearGradient
                     colors={["#10B981", "#6E7DFF"]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
-                    style={styles.primaryButton}
+                    style={styles.finishButton}
                   >
-                    <Ionicons name="flag-outline" size={20} color="#FFFFFF" />
-                    <Text style={styles.primaryButtonText}>Finalizar cita</Text>
+                    <Ionicons
+                      name="checkmark-done-outline"
+                      size={20}
+                      color="#FFFFFF"
+                    />
+                    <Text style={styles.finishButtonText}>Finalizar cita</Text>
                   </LinearGradient>
                 </PressableScale>
               ) : null}
 
               {dateFinished ? (
-                <>
-                  <View style={styles.completedCard}>
-                    <View style={styles.completedIcon}>
-                      <Ionicons
-                        name="checkmark-done"
-                        size={30}
-                        color="#FFFFFF"
-                      />
-                    </View>
-
-                    <Text style={styles.completedTitle}>Cita finalizada</Text>
-                    <Text style={styles.completedSubtitle}>
-                      El encuentro fue completado correctamente. Gracias por
-                      usar KDate.
-                    </Text>
-                  </View>
-
-                  <PressableScale onPress={handleGoToChat}>
-                    <View style={styles.secondaryButton}>
-                      <Ionicons
-                        name="chatbubble-outline"
-                        size={19}
-                        color="#17123B"
-                      />
-                      <Text style={styles.secondaryButtonText}>
-                        Volver al chat
-                      </Text>
-                    </View>
-                  </PressableScale>
-                </>
+                <View style={styles.finishedBox}>
+                  <Ionicons name="sparkles-outline" size={24} color="#10B981" />
+                  <Text style={styles.finishedTitle}>Cita finalizada</Text>
+                  <Text style={styles.finishedText}>
+                    El servicio fue cerrado correctamente. Podrás ver el resumen
+                    en tu historial.
+                  </Text>
+                </View>
               ) : null}
             </View>
           </Animated.View>
         </ScrollView>
 
-        <ExtendModal
+        <ExtendTimeModal
           visible={showExtendModal}
+          extraCost={extraCost}
           onClose={() => setShowExtendModal(false)}
           onSelect={handleExtendTime}
-          extraLabel={extraLabel}
-          extraCost={extraCost}
-          totalSeconds={totalSeconds}
-          formatTime={formatTime}
         />
 
         <SosModal
@@ -834,18 +780,68 @@ export default function CheckinScreen() {
   );
 }
 
-function ArrivalPill({ confirmed }: { confirmed: boolean }) {
+function QrValidationCard({ qrCode }: { qrCode: string }) {
+  return (
+    <View style={styles.qrCard}>
+      <View style={styles.qrCardHeader}>
+        <View>
+          <Text style={styles.qrCardLabel}>QR DE CHECK-IN</Text>
+          <Text style={styles.qrCardTitle}>Muéstralo a tu acompañante</Text>
+        </View>
+
+        <View style={styles.qrLivePill}>
+          <View style={styles.qrLiveDot} />
+          <Text style={styles.qrLiveText}>Activo</Text>
+        </View>
+      </View>
+
+      <View style={styles.qrBox}>
+        <View style={styles.qrCornerTopLeft} />
+        <View style={styles.qrCornerTopRight} />
+        <View style={styles.qrCornerBottomLeft} />
+        <View style={styles.qrCornerBottomRight} />
+
+        <Ionicons name="qr-code-outline" size={126} color="#17123B" />
+      </View>
+
+      <Text style={styles.qrCodeText}>{qrCode}</Text>
+
+      <View style={styles.qrSecurityNotice}>
+        <Ionicons name="lock-closed-outline" size={17} color="#6E7DFF" />
+        <Text style={styles.qrSecurityText}>
+          Este código es único para esta cita y expira al finalizar el servicio.
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function ArrivalPill({
+  confirmed,
+  label,
+}: {
+  confirmed: boolean;
+  label?: string;
+}) {
   return (
     <View
-      style={[styles.arrivalPill, confirmed && styles.arrivalPillConfirmed]}
+      style={[
+        styles.arrivalPill,
+        confirmed ? styles.arrivalPillOk : styles.arrivalPillPending,
+      ]}
     >
+      <Ionicons
+        name={confirmed ? "checkmark-circle" : "time-outline"}
+        size={11}
+        color={confirmed ? "#10B981" : "#F59E0B"}
+      />
       <Text
         style={[
           styles.arrivalPillText,
-          confirmed && styles.arrivalPillTextConfirmed,
+          confirmed ? styles.arrivalPillTextOk : styles.arrivalPillTextPending,
         ]}
       >
-        {confirmed ? "Confirmado" : "Pendiente"}
+        {confirmed ? (label ? `${label} validado` : "Confirmado") : "Pendiente"}
       </Text>
     </View>
   );
@@ -867,38 +863,31 @@ function ArrivalRow({
       <View style={styles.arrivalLeft}>
         <View
           style={[
-            styles.arrivalStatusIcon,
-            confirmed && styles.arrivalStatusIconConfirmed,
+            styles.arrivalIcon,
+            confirmed ? styles.arrivalIconOk : styles.arrivalIconPending,
           ]}
         >
           <Ionicons
-            name={confirmed ? "checkmark" : "time-outline"}
-            size={17}
-            color={confirmed ? "#FFFFFF" : "#8B5CF6"}
+            name={confirmed ? "checkmark-outline" : "time-outline"}
+            size={18}
+            color={confirmed ? "#10B981" : "#F59E0B"}
           />
         </View>
 
         <View>
-          <Text style={styles.arrivalName}>{label}</Text>
+          <Text style={styles.arrivalLabel}>{label}</Text>
           <Text style={styles.arrivalSubtitle}>{subtitle}</Text>
         </View>
       </View>
 
-      <View
+      <Text
         style={[
-          styles.arrivalStatusBadge,
-          confirmed && styles.arrivalStatusBadgeConfirmed,
+          styles.arrivalStatus,
+          confirmed ? styles.arrivalStatusOk : styles.arrivalStatusPending,
         ]}
       >
-        <Text
-          style={[
-            styles.arrivalStatusText,
-            confirmed && styles.arrivalStatusTextConfirmed,
-          ]}
-        >
-          {confirmed ? "Confirmado" : "Pendiente"}
-        </Text>
-      </View>
+        {confirmed ? "Validado" : "Pendiente"}
+      </Text>
     </View>
   );
 }
@@ -913,78 +902,11 @@ function RuleNotice({
   noBorder?: boolean;
 }) {
   return (
-    <View style={[styles.ruleNotice, noBorder && { borderBottomWidth: 0 }]}>
-      <View style={styles.ruleIcon}>
-        <Ionicons name="information-circle-outline" size={18} color="#6E7DFF" />
-      </View>
-
+    <View style={[styles.ruleItem, noBorder && { borderBottomWidth: 0 }]}>
+      <Ionicons name="information-circle-outline" size={18} color="#6E7DFF" />
       <View style={{ flex: 1 }}>
         <Text style={styles.ruleTitle}>{title}</Text>
         <Text style={styles.ruleText}>{text}</Text>
-      </View>
-    </View>
-  );
-}
-
-function WarningBanner({
-  title,
-  text,
-  icon,
-  type,
-}: {
-  title: string;
-  text: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  type: "warning" | "danger";
-}) {
-  return (
-    <View
-      style={[
-        styles.warningBanner,
-        type === "danger" && styles.warningBannerDanger,
-      ]}
-    >
-      <View
-        style={[
-          styles.warningIcon,
-          type === "danger" && styles.warningIconDanger,
-        ]}
-      >
-        <Ionicons
-          name={icon}
-          size={20}
-          color={type === "danger" ? "#EF4444" : "#F59E0B"}
-        />
-      </View>
-
-      <View style={{ flex: 1 }}>
-        <Text style={styles.warningTitle}>{title}</Text>
-        <Text style={styles.warningText}>{text}</Text>
-      </View>
-    </View>
-  );
-}
-
-function InfoRow({
-  icon,
-  label,
-  value,
-  color,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  value: string;
-  color: string;
-}) {
-  return (
-    <View style={styles.infoRow}>
-      <View style={styles.rowIconWrap}>
-        <Ionicons name={icon} size={18} color={color} />
-      </View>
-
-      <View style={styles.rowTextBlock}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        <Text style={styles.rowValue}>{value}</Text>
       </View>
     </View>
   );
@@ -995,70 +917,101 @@ function TimelineItem({
   icon,
   title,
   description,
+  noBorder,
 }: {
   active?: boolean;
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   description: string;
+  noBorder?: boolean;
 }) {
   return (
-    <View style={styles.timelineItem}>
+    <View style={[styles.timelineItem, noBorder && { borderBottomWidth: 0 }]}>
       <View style={[styles.timelineIcon, active && styles.timelineIconActive]}>
         <Ionicons
           name={icon}
-          size={16}
-          color={active ? "#FFFFFF" : "#7B7694"}
+          size={17}
+          color={active ? "#FFFFFF" : "#8B86A2"}
         />
       </View>
 
-      <View style={styles.timelineTextBlock}>
-        <Text style={styles.timelineItemTitle}>{title}</Text>
-        <Text style={styles.timelineItemDescription}>{description}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.timelineTitle}>{title}</Text>
+        <Text style={styles.timelineDescription}>{description}</Text>
       </View>
     </View>
   );
 }
 
-function ExtendModal({
+function WarningBanner({
+  icon,
+  title,
+  text,
+  type,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  text: string;
+  type: "warning" | "danger";
+}) {
+  const isDanger = type === "danger";
+
+  return (
+    <View
+      style={[
+        styles.warningBanner,
+        isDanger ? styles.warningDanger : styles.warningNormal,
+      ]}
+    >
+      <Ionicons
+        name={icon}
+        size={22}
+        color={isDanger ? "#EF4444" : "#F59E0B"}
+      />
+
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.warningTitle, isDanger && { color: "#EF4444" }]}>
+          {title}
+        </Text>
+        <Text style={styles.warningText}>{text}</Text>
+      </View>
+    </View>
+  );
+}
+
+function ExtendTimeModal({
   visible,
+  extraCost,
   onClose,
   onSelect,
-  extraLabel,
-  extraCost,
-  totalSeconds,
-  formatTime,
 }: {
   visible: boolean;
+  extraCost: string;
   onClose: () => void;
   onSelect: (minutes: number, demoSeconds: number, price: string) => void;
-  extraLabel: string;
-  extraCost: string;
-  totalSeconds: number;
-  formatTime: (value: number) => string;
 }) {
   return (
-    <Modal transparent animationType="fade" visible={visible}>
-      <View style={styles.modalOverlay}>
+    <Modal visible={visible} transparent animationType="fade">
+      <View style={styles.modalBackdrop}>
         <View style={styles.modalCard}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Extender tiempo</Text>
 
             <Pressable onPress={onClose}>
-              <View style={styles.modalClose}>
+              <View style={styles.modalCloseButton}>
                 <Ionicons name="close" size={21} color="#17123B" />
               </View>
             </Pressable>
           </View>
 
           <Text style={styles.modalSubtitle}>
-            Selecciona un bloque adicional. El cronómetro continuará con el
-            nuevo tiempo agregado y la opción de finalizar se bloqueará hasta
-            completar la extensión.
+            Selecciona un bloque adicional. En producción, ambas partes deberán
+            aprobar la extensión.
           </Text>
 
           <View style={styles.extensionList}>
             {EXTENSION_OPTIONS.map((option) => (
-              <Pressable
+              <PressableScale
                 key={option.label}
                 onPress={() =>
                   onSelect(option.minutes, option.demoSeconds, option.price)
@@ -1066,33 +1019,21 @@ function ExtendModal({
               >
                 <View style={styles.extensionOption}>
                   <View>
-                    <Text style={styles.extensionTitle}>{option.label}</Text>
-                    <Text style={styles.extensionSubtitle}>
-                      Costo adicional {option.price}
+                    <Text style={styles.extensionLabel}>{option.label}</Text>
+                    <Text style={styles.extensionSub}>
+                      Demo: +{option.demoSeconds}s
                     </Text>
                   </View>
 
-                  <Ionicons
-                    name="chevron-forward-outline"
-                    size={20}
-                    color="#6F6D91"
-                  />
+                  <Text style={styles.extensionPrice}>{option.price}</Text>
                 </View>
-              </Pressable>
+              </PressableScale>
             ))}
           </View>
 
-          <View style={styles.extensionSummary}>
-            <Text style={styles.extensionSummaryText}>
-              Tiempo total actual: {formatTime(totalSeconds)}
-            </Text>
-            <Text style={styles.extensionSummaryText}>
-              Extensión aplicada: {extraLabel || "Ninguna"}
-            </Text>
-            <Text style={styles.extensionSummaryText}>
-              Último costo adicional: {extraCost}
-            </Text>
-          </View>
+          <Text style={styles.modalFooterText}>
+            Último costo seleccionado: {extraCost}
+          </Text>
         </View>
       </View>
     </Modal>
@@ -1106,81 +1047,82 @@ function SosModal({
   visible: boolean;
   onClose: () => void;
 }) {
-  const [selectedReason, setSelectedReason] = useState("");
-
-  const reasons = [
-    "Me siento en riesgo",
-    "La acompañante no corresponde al perfil",
-    "Necesito soporte inmediato",
-    "Deseo reportar comportamiento inapropiado",
-  ];
-
   return (
-    <Modal transparent animationType="fade" visible={visible}>
-      <View style={styles.modalOverlay}>
+    <Modal visible={visible} transparent animationType="fade">
+      <View style={styles.modalBackdrop}>
         <View style={styles.modalCard}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Alerta SOS</Text>
+            <Text style={styles.modalTitle}>Centro SOS</Text>
 
             <Pressable onPress={onClose}>
-              <View style={styles.modalClose}>
+              <View style={styles.modalCloseButton}>
                 <Ionicons name="close" size={21} color="#17123B" />
               </View>
             </Pressable>
           </View>
 
           <Text style={styles.modalSubtitle}>
-            Selecciona una opción para registrar la alerta. En una versión real,
-            esto avisaría al equipo de soporte y activaría protocolos de
-            seguridad.
+            Usa esta opción solo si necesitas asistencia inmediata durante la
+            cita.
           </Text>
 
-          <View style={styles.sosReasonList}>
-            {reasons.map((reason) => {
-              const selected = selectedReason === reason;
+          <View style={styles.sosOptions}>
+            <SosOption
+              icon="call-outline"
+              title="Contactar soporte"
+              text="Enviar alerta prioritaria al equipo KDate."
+            />
 
-              return (
-                <Pressable
-                  key={reason}
-                  onPress={() => setSelectedReason(reason)}
-                >
-                  <View
-                    style={[
-                      styles.sosReason,
-                      selected && styles.sosReasonSelected,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.sosReasonText,
-                        selected && styles.sosReasonTextSelected,
-                      ]}
-                    >
-                      {reason}
-                    </Text>
+            <SosOption
+              icon="location-outline"
+              title="Compartir ubicación"
+              text="Enviar tu ubicación actual al centro de soporte."
+            />
 
-                    {selected ? (
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={20}
-                        color="#EF4444"
-                      />
-                    ) : null}
-                  </View>
-                </Pressable>
-              );
-            })}
+            <SosOption
+              icon="flag-outline"
+              title="Reportar incidente"
+              text="Registrar un problema relacionado con esta cita."
+            />
           </View>
 
-          <Pressable onPress={onClose}>
-            <View style={styles.sosConfirmButton}>
-              <Ionicons name="warning-outline" size={19} color="#FFFFFF" />
-              <Text style={styles.sosConfirmText}>Enviar alerta SOS</Text>
-            </View>
-          </Pressable>
+          <PressableScale onPress={onClose}>
+            <LinearGradient
+              colors={["#EF4444", "#E85CA8"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.modalDangerButton}
+            >
+              <Ionicons name="warning-outline" size={20} color="#FFFFFF" />
+              <Text style={styles.modalDangerText}>Enviar alerta SOS</Text>
+            </LinearGradient>
+          </PressableScale>
         </View>
       </View>
     </Modal>
+  );
+}
+
+function SosOption({
+  icon,
+  title,
+  text,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  text: string;
+}) {
+  return (
+    <View style={styles.sosOption}>
+      <View style={styles.sosOptionIcon}>
+        <Ionicons name={icon} size={19} color="#EF4444" />
+      </View>
+
+      <View style={{ flex: 1 }}>
+        <Text style={styles.sosOptionTitle}>{title}</Text>
+        <Text style={styles.sosOptionText}>{text}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -1225,214 +1167,386 @@ function PressableScale({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#F7F2FA",
+    backgroundColor: "#F8F4FF",
   },
   gradient: {
     flex: 1,
   },
   scrollContent: {
-    flexGrow: 1,
-  },
-  container: {
-    flex: 1,
     paddingHorizontal: 18,
   },
-  topBar: {
+  header: {
+    height: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 18,
+    marginBottom: 16,
   },
   backButton: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: "rgba(255,255,255,0.84)",
+    backgroundColor: "rgba(255,255,255,0.82)",
     alignItems: "center",
     justifyContent: "center",
   },
-  topTitle: {
-    fontSize: 17,
+  headerTitle: {
     color: "#17123B",
+    fontSize: 16,
     fontWeight: "900",
   },
   chatButton: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: "rgba(255,255,255,0.84)",
+    backgroundColor: "rgba(255,255,255,0.82)",
     alignItems: "center",
     justifyContent: "center",
   },
   heroCard: {
     borderRadius: 30,
-    padding: 20,
-    alignItems: "center",
+    padding: 18,
     marginBottom: 14,
-    shadowColor: "#D946EF",
+    shadowColor: "#C56BE7",
     shadowOpacity: 0.18,
     shadowRadius: 22,
-    shadowOffset: {
-      width: 0,
-      height: 12,
-    },
+    shadowOffset: { width: 0, height: 12 },
     elevation: 6,
   },
   heroTop: {
-    width: "100%",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 14,
+    marginBottom: 18,
   },
-  statusPill: {
-    height: 32,
+  statusBadge: {
+    minHeight: 30,
+    paddingHorizontal: 12,
     borderRadius: 999,
-    paddingHorizontal: 13,
-    backgroundColor: "rgba(255,255,255,0.22)",
+    backgroundColor: "rgba(255,255,255,0.2)",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 7,
   },
   statusDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "#F59E0B",
+    backgroundColor: "#FFFFFF",
   },
   statusDotLive: {
     backgroundColor: "#10B981",
   },
-  statusDotFinished: {
-    backgroundColor: "#FFFFFF",
-  },
-  statusPillText: {
+  statusBadgeText: {
     color: "#FFFFFF",
     fontSize: 11,
     fontWeight: "900",
   },
-  protectedPill: {
-    height: 32,
-    borderRadius: 999,
+  safePill: {
+    height: 30,
     paddingHorizontal: 11,
+    borderRadius: 999,
     backgroundColor: "rgba(255,255,255,0.18)",
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
   },
-  protectedText: {
+  safePillText: {
     color: "#FFFFFF",
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: "900",
   },
   peopleRow: {
-    marginBottom: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 16,
   },
   personBox: {
     alignItems: "center",
-    width: 96,
+    width: 105,
   },
   personImage: {
     width: 62,
     height: 62,
     borderRadius: 31,
     borderWidth: 3,
-    borderColor: "#FFFFFF",
+    borderColor: "rgba(255,255,255,0.72)",
   },
   personName: {
     color: "#FFFFFF",
     fontSize: 13,
     fontWeight: "900",
-    marginTop: 6,
-  },
-  arrivalPill: {
-    marginTop: 5,
-    height: 24,
-    paddingHorizontal: 9,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  arrivalPillConfirmed: {
-    backgroundColor: "#DDF8EA",
-  },
-  arrivalPillText: {
-    color: "#FFFFFF",
-    fontSize: 9.5,
-    fontWeight: "900",
-  },
-  arrivalPillTextConfirmed: {
-    color: "#10B981",
+    marginTop: 7,
+    marginBottom: 5,
   },
   connectionBox: {
+    width: 70,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
-    width: 78,
   },
   connectionLine: {
     position: "absolute",
     height: 2,
-    width: 72,
-    backgroundColor: "rgba(255,255,255,0.42)",
+    width: "100%",
+    backgroundColor: "rgba(255,255,255,0.45)",
   },
   connectionIcon: {
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  arrivalPill: {
+    minHeight: 23,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  arrivalPillOk: {
+    backgroundColor: "rgba(255,255,255,0.92)",
+  },
+  arrivalPillPending: {
+    backgroundColor: "rgba(255,255,255,0.25)",
+  },
+  arrivalPillText: {
+    fontSize: 9,
+    fontWeight: "900",
+  },
+  arrivalPillTextOk: {
+    color: "#10B981",
+  },
+  arrivalPillTextPending: {
+    color: "#FFFFFF",
+  },
+  heroTitle: {
+    color: "#FFFFFF",
+    fontSize: 27,
+    fontWeight: "900",
+    textAlign: "center",
+    marginBottom: 5,
+  },
+  heroSubtitle: {
+    color: "rgba(255,255,255,0.92)",
+    fontSize: 12.5,
+    fontWeight: "700",
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  qrGuideCard: {
+    borderRadius: 24,
+    backgroundColor: "rgba(255,255,255,0.9)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
+    padding: 14,
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 14,
+  },
+  qrGuideIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 17,
+    backgroundColor: "#F4F3FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  qrGuideTitle: {
+    color: "#17123B",
+    fontSize: 14.5,
+    fontWeight: "900",
+    marginBottom: 4,
+  },
+  qrGuideText: {
+    color: "#6F6D91",
+    fontSize: 11.5,
+    fontWeight: "600",
+    lineHeight: 17,
+  },
+  qrCard: {
+    borderRadius: 30,
+    backgroundColor: "rgba(255,255,255,0.94)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.98)",
+    padding: 16,
+    marginBottom: 14,
+    shadowColor: "#C56BE7",
+    shadowOpacity: 0.1,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 3,
+  },
+  qrCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  qrCardLabel: {
+    color: "#8B5CF6",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+  },
+  qrCardTitle: {
+    color: "#17123B",
+    fontSize: 17,
+    fontWeight: "900",
+    marginTop: 2,
+  },
+  qrLivePill: {
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: "#DDF8EA",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  qrLiveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#10B981",
+  },
+  qrLiveText: {
+    color: "#10B981",
+    fontSize: 10,
+    fontWeight: "900",
+  },
+  qrBox: {
+    height: 210,
+    borderRadius: 28,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#F1EDF7",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+    overflow: "hidden",
+  },
+  qrCornerTopLeft: {
+    position: "absolute",
+    top: 18,
+    left: 18,
+    width: 38,
+    height: 38,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+    borderColor: "#6E7DFF",
+    borderTopLeftRadius: 14,
+  },
+  qrCornerTopRight: {
+    position: "absolute",
+    top: 18,
+    right: 18,
+    width: 38,
+    height: 38,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderColor: "#E85CA8",
+    borderTopRightRadius: 14,
+  },
+  qrCornerBottomLeft: {
+    position: "absolute",
+    bottom: 18,
+    left: 18,
+    width: 38,
+    height: 38,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderColor: "#E85CA8",
+    borderBottomLeftRadius: 14,
+  },
+  qrCornerBottomRight: {
+    position: "absolute",
+    bottom: 18,
+    right: 18,
+    width: 38,
+    height: 38,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderColor: "#6E7DFF",
+    borderBottomRightRadius: 14,
+  },
+  qrCodeText: {
+    color: "#17123B",
+    fontSize: 13,
+    fontWeight: "900",
+    textAlign: "center",
+    marginBottom: 12,
+  },
+  qrSecurityNotice: {
+    borderRadius: 20,
+    backgroundColor: "#F4F3FF",
+    padding: 12,
+    flexDirection: "row",
+    gap: 9,
+  },
+  qrSecurityText: {
+    flex: 1,
+    color: "#6F6D91",
+    fontSize: 11.5,
+    fontWeight: "600",
+    lineHeight: 17,
+  },
+  qrValidatedCard: {
+    borderRadius: 24,
+    backgroundColor: "#DDF8EA",
+    borderWidth: 1,
+    borderColor: "rgba(16,185,129,0.18)",
+    padding: 14,
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 14,
+  },
+  qrValidatedIcon: {
+    width: 42,
+    height: 42,
     borderRadius: 16,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
-  heroIconWrap: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: "rgba(255,255,255,0.22)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  heroTitle: {
-    color: "#FFFFFF",
-    fontSize: 27,
-    lineHeight: 33,
+  qrValidatedTitle: {
+    color: "#10B981",
+    fontSize: 14.5,
     fontWeight: "900",
-    textAlign: "center",
-    marginBottom: 8,
+    marginBottom: 3,
   },
-  heroSubtitle: {
-    color: "rgba(255,255,255,0.9)",
-    fontSize: 14,
-    lineHeight: 21,
+  qrValidatedText: {
+    color: "#4C4868",
+    fontSize: 11.5,
     fontWeight: "600",
-    textAlign: "center",
-    marginBottom: 6,
+    lineHeight: 17,
   },
   timerCard: {
-    borderRadius: 26,
+    borderRadius: 28,
     backgroundColor: "rgba(255,255,255,0.92)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.96)",
-    padding: 18,
+    padding: 16,
     marginBottom: 14,
   },
   timerHeader: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: 14,
   },
   timerLabel: {
     color: "#17123B",
     fontSize: 15,
     fontWeight: "900",
   },
-  timerNote: {
-    color: "#8B86A2",
-    fontSize: 11,
+  timerSubLabel: {
+    color: "#6F6D91",
+    fontSize: 11.5,
     fontWeight: "600",
     marginTop: 3,
   },
@@ -1444,73 +1558,65 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  timerDigitalBox: {
-    height: 76,
+  digitalTimerBox: {
+    height: 74,
     borderRadius: 24,
     backgroundColor: "#17123B",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14,
   },
-  timerValue: {
+  digitalTimer: {
     color: "#FFFFFF",
     fontSize: 34,
     fontWeight: "900",
-    letterSpacing: 2,
+    letterSpacing: 1,
   },
   progressTrack: {
-    height: 9,
+    height: 8,
     borderRadius: 999,
-    backgroundColor: "#F4E8FF",
+    backgroundColor: "#EEEAF7",
     overflow: "hidden",
+    marginBottom: 10,
   },
   progressFill: {
-    height: 9,
+    height: "100%",
     borderRadius: 999,
-    backgroundColor: "#A855F7",
+    backgroundColor: "#E85CA8",
   },
   timerFooter: {
-    marginTop: 11,
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
   },
   timerFooterText: {
     color: "#6F6D91",
-    fontSize: 11.5,
-    fontWeight: "900",
+    fontSize: 12,
+    fontWeight: "800",
   },
   extraText: {
-    color: "#C25CE7",
-    fontSize: 11.5,
+    color: "#8B5CF6",
+    fontSize: 12,
     fontWeight: "900",
   },
   warningBanner: {
-    borderRadius: 24,
-    backgroundColor: "#FFF7DD",
-    borderWidth: 1,
-    borderColor: "#FDE68A",
+    borderRadius: 22,
     padding: 14,
     flexDirection: "row",
     gap: 10,
     marginBottom: 14,
+    borderWidth: 1,
   },
-  warningBannerDanger: {
-    backgroundColor: "#FFE2E2",
-    borderColor: "#FECACA",
+  warningNormal: {
+    backgroundColor: "#FFF7E6",
+    borderColor: "#FDE7B4",
   },
-  warningIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 15,
-    backgroundColor: "#FEF3C7",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  warningIconDanger: {
-    backgroundColor: "#FEE2E2",
+  warningDanger: {
+    backgroundColor: "#FFE8E8",
+    borderColor: "#FFD1D1",
   },
   warningTitle: {
-    color: "#17123B",
+    color: "#F59E0B",
     fontSize: 13.5,
     fontWeight: "900",
   },
@@ -1518,85 +1624,26 @@ const styles = StyleSheet.create({
     color: "#6F6D91",
     fontSize: 11.5,
     fontWeight: "600",
-    lineHeight: 16,
+    lineHeight: 17,
     marginTop: 3,
   },
-  infoCard: {
-    backgroundColor: "rgba(255,255,255,0.92)",
-    borderRadius: 26,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.96)",
-    marginBottom: 14,
-  },
-  infoHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 16,
-  },
-  infoIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  infoLabel: {
-    color: "#7B7694",
-    fontSize: 11,
-    fontWeight: "900",
-    marginBottom: 2,
-  },
-  infoTitle: {
-    color: "#17123B",
-    fontSize: 16,
-    fontWeight: "900",
-  },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  rowIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 13,
-    backgroundColor: "#F8EAF8",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 12,
-  },
-  rowTextBlock: {
-    flex: 1,
-  },
-  rowLabel: {
-    color: "#7B7694",
-    fontSize: 10.5,
-    fontWeight: "900",
-    marginBottom: 2,
-  },
-  rowValue: {
-    color: "#17123B",
-    fontSize: 14,
-    fontWeight: "900",
-  },
   arrivalCard: {
-    borderRadius: 28,
-    backgroundColor: "rgba(255,255,255,0.9)",
+    borderRadius: 26,
+    backgroundColor: "rgba(255,255,255,0.92)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.96)",
-    padding: 15,
+    paddingHorizontal: 14,
+    paddingTop: 14,
     marginBottom: 14,
   },
   sectionTitle: {
     color: "#17123B",
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "900",
-    marginBottom: 8,
+    marginBottom: 10,
   },
   arrivalRow: {
-    minHeight: 62,
+    minHeight: 64,
     borderBottomWidth: 1,
     borderBottomColor: "#F0EFF5",
     flexDirection: "row",
@@ -1607,19 +1654,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  arrivalStatusIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 16,
-    backgroundColor: "#F4F3FF",
+  arrivalIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 11,
+    marginRight: 10,
   },
-  arrivalStatusIconConfirmed: {
-    backgroundColor: "#10B981",
+  arrivalIconOk: {
+    backgroundColor: "#DDF8EA",
   },
-  arrivalName: {
+  arrivalIconPending: {
+    backgroundColor: "#FFF3D6",
+  },
+  arrivalLabel: {
     color: "#17123B",
     fontSize: 13.5,
     fontWeight: "900",
@@ -1627,136 +1676,102 @@ const styles = StyleSheet.create({
   arrivalSubtitle: {
     color: "#6F6D91",
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: "600",
     marginTop: 2,
   },
-  arrivalStatusBadge: {
-    height: 28,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    backgroundColor: "#FFF7DD",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  arrivalStatusBadgeConfirmed: {
-    backgroundColor: "#DDF8EA",
-  },
-  arrivalStatusText: {
-    color: "#D97706",
-    fontSize: 10.5,
+  arrivalStatus: {
+    fontSize: 11,
     fontWeight: "900",
   },
-  arrivalStatusTextConfirmed: {
+  arrivalStatusOk: {
     color: "#10B981",
+  },
+  arrivalStatusPending: {
+    color: "#F59E0B",
   },
   arrivalNote: {
     color: "#6F6D91",
     fontSize: 11.5,
     fontWeight: "600",
-    lineHeight: 16,
-    marginTop: 10,
+    lineHeight: 17,
+    paddingVertical: 12,
   },
   rulesCard: {
-    borderRadius: 28,
-    backgroundColor: "rgba(255,255,255,0.86)",
+    borderRadius: 26,
+    backgroundColor: "rgba(255,255,255,0.82)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.96)",
     paddingHorizontal: 14,
     marginBottom: 14,
   },
-  ruleNotice: {
-    minHeight: 70,
+  ruleItem: {
+    minHeight: 64,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F0EFF5",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    paddingVertical: 12,
+  },
+  ruleTitle: {
+    color: "#17123B",
+    fontSize: 12.5,
+    fontWeight: "900",
+  },
+  ruleText: {
+    color: "#6F6D91",
+    fontSize: 11.5,
+    fontWeight: "600",
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  timelineCard: {
+    borderRadius: 26,
+    backgroundColor: "rgba(255,255,255,0.92)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    marginBottom: 14,
+  },
+  timelineItem: {
+    minHeight: 64,
     borderBottomWidth: 1,
     borderBottomColor: "#F0EFF5",
     flexDirection: "row",
     alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
   },
-  ruleIcon: {
+  timelineIcon: {
     width: 38,
     height: 38,
     borderRadius: 15,
     backgroundColor: "#F4F3FF",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 11,
   },
-  ruleTitle: {
+  timelineIconActive: {
+    backgroundColor: "#8B5CF6",
+  },
+  timelineTitle: {
     color: "#17123B",
     fontSize: 13,
     fontWeight: "900",
   },
-  ruleText: {
+  timelineDescription: {
     color: "#6F6D91",
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: "600",
-    lineHeight: 15,
+    lineHeight: 17,
     marginTop: 2,
   },
-  timelineCard: {
-    backgroundColor: "rgba(255,255,255,0.92)",
-    borderRadius: 26,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.96)",
-    marginBottom: 16,
-  },
-  timelineTitle: {
-    color: "#17123B",
-    fontSize: 17,
-    fontWeight: "900",
-    marginBottom: 14,
-  },
-  timelineItem: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 13,
-  },
-  timelineIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#F2EDF7",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 11,
-  },
-  timelineIconActive: {
-    backgroundColor: "#A855F7",
-  },
-  timelineTextBlock: {
-    flex: 1,
-  },
-  timelineItemTitle: {
-    color: "#17123B",
-    fontSize: 14,
-    fontWeight: "900",
-    marginBottom: 2,
-  },
-  timelineItemDescription: {
-    color: "#7B7694",
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: "500",
-  },
   actionCard: {
-    borderRadius: 30,
-    backgroundColor: "rgba(255,255,255,0.9)",
+    borderRadius: 28,
+    backgroundColor: "rgba(255,255,255,0.92)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.96)",
-    padding: 15,
-    marginBottom: 10,
-  },
-  glowWrapper: {
-    borderRadius: 27,
-    shadowColor: "#D946EF",
-    shadowOpacity: 0.28,
-    shadowRadius: 18,
-    shadowOffset: {
-      width: 0,
-      height: 8,
-    },
-    elevation: 8,
-    marginBottom: 12,
+    padding: 14,
   },
   primaryButton: {
     height: 54,
@@ -1765,15 +1780,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexDirection: "row",
     gap: 8,
-    marginBottom: 12,
   },
   primaryButtonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "900",
   },
   waitingBox: {
-    borderRadius: 24,
+    borderRadius: 22,
     backgroundColor: "#F4F3FF",
     padding: 15,
     alignItems: "center",
@@ -1781,156 +1795,126 @@ const styles = StyleSheet.create({
   },
   waitingTitle: {
     color: "#17123B",
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "900",
-    marginTop: 8,
+    marginTop: 7,
   },
   waitingText: {
     color: "#6F6D91",
     fontSize: 11.5,
     fontWeight: "600",
     textAlign: "center",
-    lineHeight: 16,
+    lineHeight: 17,
     marginTop: 4,
   },
-  simulateButton: {
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#F1EDF7",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  simulateButtonText: {
-    color: "#8B5CF6",
-    fontSize: 12.5,
-    fontWeight: "900",
-  },
   startedBox: {
-    borderRadius: 24,
+    borderRadius: 22,
     backgroundColor: "#DDF8EA",
     padding: 15,
     alignItems: "center",
-    marginBottom: 12,
   },
   startedTitle: {
     color: "#10B981",
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "900",
-    marginTop: 8,
+    marginTop: 7,
   },
   startedText: {
-    color: "#047857",
+    color: "#4C4868",
     fontSize: 11.5,
-    fontWeight: "700",
+    fontWeight: "600",
     textAlign: "center",
-    lineHeight: 16,
+    lineHeight: 17,
     marginTop: 4,
   },
   actionGrid: {
     flexDirection: "row",
     gap: 10,
-    marginBottom: 12,
+    marginTop: 12,
   },
-  secondaryActionButton: {
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#F1EDF7",
-    flexDirection: "row",
+  secondaryButton: {
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#F4F3FF",
     alignItems: "center",
     justifyContent: "center",
-    gap: 7,
+    flexDirection: "row",
+    gap: 6,
   },
-  secondaryActionText: {
+  secondaryButtonText: {
     color: "#6E7DFF",
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: "900",
   },
   sosButton: {
-    height: 52,
-    borderRadius: 26,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: "#EF4444",
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 7,
+    flexDirection: "row",
+    gap: 6,
   },
   sosButtonText: {
     color: "#FFFFFF",
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: "900",
   },
   lockedFinishBox: {
-    borderRadius: 22,
-    backgroundColor: "#F4F3FF",
-    padding: 13,
+    borderRadius: 20,
+    backgroundColor: "#F8F4FF",
+    padding: 12,
     flexDirection: "row",
     gap: 9,
-    marginBottom: 12,
+    marginTop: 12,
   },
   lockedFinishText: {
     flex: 1,
     color: "#6F6D91",
     fontSize: 11.5,
-    fontWeight: "700",
-    lineHeight: 16,
+    fontWeight: "600",
+    lineHeight: 17,
   },
-  completedCard: {
-    borderRadius: 28,
-    backgroundColor: "#DDF8EA",
-    borderWidth: 1,
-    borderColor: "#BBF7D0",
-    padding: 18,
-    alignItems: "center",
-    marginBottom: 14,
-  },
-  completedIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 22,
-    backgroundColor: "#10B981",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  completedTitle: {
-    color: "#047857",
-    fontSize: 20,
-    fontWeight: "900",
-  },
-  completedSubtitle: {
-    color: "#047857",
-    fontSize: 12.5,
-    fontWeight: "700",
-    lineHeight: 18,
-    textAlign: "center",
-    marginTop: 6,
-  },
-  secondaryButton: {
+  finishButton: {
     height: 52,
     borderRadius: 26,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.96)",
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: 8,
+    marginTop: 12,
   },
-  secondaryButtonText: {
-    color: "#17123B",
-    fontSize: 15,
+  finishButtonText: {
+    color: "#FFFFFF",
+    fontSize: 14,
     fontWeight: "900",
   },
-  modalOverlay: {
+  finishedBox: {
+    borderRadius: 22,
+    backgroundColor: "#DDF8EA",
+    padding: 15,
+    alignItems: "center",
+    marginTop: 12,
+  },
+  finishedTitle: {
+    color: "#10B981",
+    fontSize: 14,
+    fontWeight: "900",
+    marginTop: 7,
+  },
+  finishedText: {
+    color: "#4C4868",
+    fontSize: 11.5,
+    fontWeight: "600",
+    textAlign: "center",
+    lineHeight: 17,
+    marginTop: 4,
+  },
+  modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(23,18,59,0.42)",
+    backgroundColor: "rgba(23,18,59,0.45)",
     justifyContent: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
   },
   modalCard: {
     borderRadius: 30,
@@ -1945,13 +1929,13 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     color: "#17123B",
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: "900",
   },
-  modalClose: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  modalCloseButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: "#F4F3FF",
     alignItems: "center",
     justifyContent: "center",
@@ -1964,80 +1948,81 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   extensionList: {
-    gap: 9,
+    gap: 10,
   },
   extensionOption: {
-    height: 68,
+    height: 64,
     borderRadius: 22,
     backgroundColor: "#F8F4FF",
-    borderWidth: 1,
-    borderColor: "#F1EDF7",
     paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  extensionTitle: {
+  extensionLabel: {
     color: "#17123B",
     fontSize: 14,
     fontWeight: "900",
   },
-  extensionSubtitle: {
+  extensionSub: {
     color: "#6F6D91",
-    fontSize: 11.5,
-    fontWeight: "700",
-    marginTop: 3,
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 2,
   },
-  extensionSummary: {
-    borderRadius: 20,
-    backgroundColor: "#F4F3FF",
-    padding: 12,
+  extensionPrice: {
+    color: "#8B5CF6",
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  modalFooterText: {
+    color: "#8B86A2",
+    fontSize: 11.5,
+    fontWeight: "600",
+    textAlign: "center",
     marginTop: 12,
   },
-  extensionSummaryText: {
-    color: "#6F6D91",
-    fontSize: 11.5,
-    fontWeight: "800",
-    marginBottom: 3,
-  },
-  sosReasonList: {
-    gap: 8,
+  sosOptions: {
+    gap: 10,
     marginBottom: 14,
   },
-  sosReason: {
-    minHeight: 52,
-    borderRadius: 18,
-    backgroundColor: "#F8F4FF",
-    borderWidth: 1,
-    borderColor: "#F1EDF7",
-    paddingHorizontal: 12,
+  sosOption: {
+    minHeight: 64,
+    borderRadius: 22,
+    backgroundColor: "#FFF1F1",
+    padding: 12,
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    gap: 10,
   },
-  sosReasonSelected: {
+  sosOptionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 15,
     backgroundColor: "#FFE2E2",
-    borderColor: "#FECACA",
-  },
-  sosReasonText: {
-    color: "#17123B",
-    fontSize: 12.5,
-    fontWeight: "800",
-    flex: 1,
-  },
-  sosReasonTextSelected: {
-    color: "#EF4444",
-  },
-  sosConfirmButton: {
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "#EF4444",
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+  },
+  sosOptionTitle: {
+    color: "#17123B",
+    fontSize: 13.5,
+    fontWeight: "900",
+  },
+  sosOptionText: {
+    color: "#6F6D91",
+    fontSize: 11.5,
+    fontWeight: "600",
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  modalDangerButton: {
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
     gap: 8,
   },
-  sosConfirmText: {
+  modalDangerText: {
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "900",

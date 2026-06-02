@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Image,
@@ -32,6 +32,7 @@ const requests = [
     image:
       "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&q=90",
     urgent: false,
+    limitSeconds: 28,
   },
   {
     id: "2",
@@ -46,6 +47,7 @@ const requests = [
     image:
       "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=300&q=90",
     urgent: false,
+    limitSeconds: 24,
   },
   {
     id: "3",
@@ -60,6 +62,7 @@ const requests = [
     image:
       "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&q=90",
     urgent: false,
+    limitSeconds: 35,
   },
   {
     id: "4",
@@ -74,6 +77,7 @@ const requests = [
     image:
       "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&q=90",
     urgent: true,
+    limitSeconds: 16,
   },
   {
     id: "5",
@@ -88,6 +92,7 @@ const requests = [
     image:
       "https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?w=300&q=90",
     urgent: false,
+    limitSeconds: 30,
   },
 ];
 
@@ -98,6 +103,19 @@ export default function CompanionRequestsScreen() {
 
   const [activeFilter, setActiveFilter] = useState("Todas");
   const [acceptedRequest, setAcceptedRequest] = useState<any>(null);
+  const [expiredNotice, setExpiredNotice] = useState("");
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+
+  const [remainingTimes, setRemainingTimes] = useState<Record<string, number>>(
+    () =>
+      requests.reduce(
+        (acc, item) => {
+          acc[item.id] = item.limitSeconds;
+          return acc;
+        },
+        {} as Record<string, number>,
+      ),
+  );
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const translateAnim = useRef(new Animated.Value(28)).current;
@@ -118,6 +136,49 @@ export default function CompanionRequestsScreen() {
     ]).start();
   }, [fadeAnim, translateAnim]);
 
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setRemainingTimes((prev) => {
+        const next = { ...prev };
+
+        requests.forEach((item) => {
+          if (hiddenIds.includes(item.id)) return;
+
+          const current = next[item.id] ?? item.limitSeconds;
+
+          if (current > 0) {
+            next[item.id] = current - 1;
+          }
+        });
+
+        return next;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [hiddenIds]);
+
+  useEffect(() => {
+    const expiredItems = requests.filter((item) => {
+      const remaining = remainingTimes[item.id] ?? item.limitSeconds;
+      return remaining <= 0 && !hiddenIds.includes(item.id);
+    });
+
+    if (expiredItems.length > 0) {
+      setHiddenIds((prev) => [...prev, ...expiredItems.map((item) => item.id)]);
+
+      setExpiredNotice(
+        `${expiredItems.length} solicitud${
+          expiredItems.length > 1 ? "es expiraron" : " expiró"
+        } por falta de respuesta.`,
+      );
+
+      setTimeout(() => {
+        setExpiredNotice("");
+      }, 2600);
+    }
+  }, [remainingTimes, hiddenIds]);
+
   function getDistanceKm(location: string) {
     const match = location.match(/(\d+(\.\d+)?)\s*km/);
     return match ? Number(match[1]) : 999;
@@ -127,37 +188,45 @@ export default function CompanionRequestsScreen() {
     return Number(amount.replace("S/", "").trim());
   }
 
-  const filteredRequests = requests
-    .filter((item) => {
-      if (activeFilter === "Todas") {
+  const filteredRequests = useMemo(() => {
+    return requests
+      .filter((item) => !hiddenIds.includes(item.id))
+      .filter((item) => {
+        if (activeFilter === "Todas") {
+          return true;
+        }
+
+        if (activeFilter === "Cerca") {
+          return getDistanceKm(item.location) <= 2;
+        }
+
+        if (activeFilter === "Urgentes") {
+          return item.urgent === true;
+        }
+
+        if (activeFilter === "Mejor pagadas") {
+          return true;
+        }
+
         return true;
-      }
+      })
+      .sort((a, b) => {
+        if (activeFilter === "Mejor pagadas") {
+          return getAmountNumber(b.amount) - getAmountNumber(a.amount);
+        }
 
-      if (activeFilter === "Cerca") {
-        return getDistanceKm(item.location) <= 2;
-      }
+        if (activeFilter === "Cerca") {
+          return getDistanceKm(a.location) - getDistanceKm(b.location);
+        }
 
-      if (activeFilter === "Urgentes") {
-        return item.urgent === true;
-      }
+        return 0;
+      });
+  }, [activeFilter, hiddenIds]);
 
-      if (activeFilter === "Mejor pagadas") {
-        return true;
-      }
-
-      return true;
-    })
-    .sort((a, b) => {
-      if (activeFilter === "Mejor pagadas") {
-        return getAmountNumber(b.amount) - getAmountNumber(a.amount);
-      }
-
-      if (activeFilter === "Cerca") {
-        return getDistanceKm(a.location) - getDistanceKm(b.location);
-      }
-
-      return 0;
-    });
+  function handleAccept(item: any) {
+    setHiddenIds((prev) => Array.from(new Set([...prev, item.id])));
+    setAcceptedRequest(item);
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -192,14 +261,35 @@ export default function CompanionRequestsScreen() {
             ]}
           >
             <View style={styles.header}>
-              <Text style={styles.title}>Solicitudes</Text>
+              <View>
+                <Text style={styles.title}>Solicitudes</Text>
+                <Text style={styles.subtitle}>
+                  Responde antes de que expire la oferta
+                </Text>
+              </View>
 
               <PressableScale onPress={() => {}}>
                 <View style={styles.filterButton}>
-                  <Ionicons name="filter-outline" size={15} color="#5F5B7C" />
-                  <Text style={styles.filterButtonText}>Filtrar</Text>
+                  <Ionicons name="flash-outline" size={15} color="#E85CA8" />
+                  <Text style={styles.filterButtonText}>En vivo</Text>
                 </View>
               </PressableScale>
+            </View>
+
+            {expiredNotice ? (
+              <View style={styles.expiredNotice}>
+                <Ionicons name="hourglass-outline" size={18} color="#EF4444" />
+                <Text style={styles.expiredNoticeText}>{expiredNotice}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.liveNotice}>
+              <Ionicons name="timer-outline" size={20} color="#6E7DFF" />
+              <Text style={styles.liveNoticeText}>
+                Cada solicitud tiene pocos segundos para ser aceptada o
+                contraofertada. Si el tiempo termina, desaparecerá
+                automáticamente.
+              </Text>
             </View>
 
             <ScrollView
@@ -243,15 +333,25 @@ export default function CompanionRequestsScreen() {
                     key={item.id}
                     item={item}
                     delay={index * 90}
-                    onAccept={() => setAcceptedRequest(item)}
+                    remainingSeconds={
+                      remainingTimes[item.id] ?? item.limitSeconds
+                    }
+                    onAccept={() => handleAccept(item)}
                   />
                 ))
               ) : (
                 <View style={styles.emptyCard}>
-                  <Ionicons name="search-outline" size={28} color="#8B5CF6" />
-                  <Text style={styles.emptyTitle}>No hay solicitudes</Text>
+                  <Ionicons
+                    name="hourglass-outline"
+                    size={30}
+                    color="#8B5CF6"
+                  />
+                  <Text style={styles.emptyTitle}>
+                    No hay solicitudes activas
+                  </Text>
                   <Text style={styles.emptyText}>
-                    No encontramos solicitudes para el filtro seleccionado.
+                    Las solicitudes expiradas desaparecen automáticamente.
+                    Espera nuevas oportunidades en tiempo real.
                   </Text>
                 </View>
               )}
@@ -277,6 +377,7 @@ export default function CompanionRequestsScreen() {
 function RequestCard({
   item,
   delay,
+  remainingSeconds,
   onAccept,
 }: {
   item: {
@@ -291,13 +392,24 @@ function RequestCard({
     duration: string;
     image: string;
     urgent: boolean;
+    limitSeconds: number;
   };
   delay: number;
+  remainingSeconds: number;
   onAccept: () => void;
 }) {
   const opacity = useRef(new Animated.Value(0)).current;
   const translate = useRef(new Animated.Value(22)).current;
   const scale = useRef(new Animated.Value(0.96)).current;
+  const pulse = useRef(new Animated.Value(1)).current;
+
+  const progressPercent = Math.max(
+    0,
+    Math.min(100, (remainingSeconds / item.limitSeconds) * 100),
+  );
+
+  const isEnding = remainingSeconds <= 8;
+  const isUrgentVisual = item.urgent || isEnding;
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -324,6 +436,32 @@ function RequestCard({
 
     return () => clearTimeout(timer);
   }, [delay, opacity, translate, scale]);
+
+  useEffect(() => {
+    if (!isEnding) {
+      pulse.setValue(1);
+      return;
+    }
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1.025,
+          duration: 420,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 420,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    loop.start();
+
+    return () => loop.stop();
+  }, [isEnding, pulse]);
 
   function goToDetail() {
     router.push({
@@ -362,10 +500,51 @@ function RequestCard({
     <Animated.View
       style={{
         opacity,
-        transform: [{ translateY: translate }, { scale }],
+        transform: [{ translateY: translate }, { scale }, { scale: pulse }],
       }}
     >
-      <View style={styles.requestCard}>
+      <View
+        style={[styles.requestCard, isUrgentVisual && styles.requestCardHot]}
+      >
+        <View style={styles.liveTimerTop}>
+          <View style={styles.liveTimerLeft}>
+            <Ionicons
+              name={isEnding ? "flash" : "timer-outline"}
+              size={14}
+              color={isEnding ? "#EF4444" : "#8B5CF6"}
+            />
+            <Text
+              style={[styles.liveTimerText, isEnding && { color: "#EF4444" }]}
+            >
+              {isEnding
+                ? `Últimos ${remainingSeconds}s`
+                : `Expira en ${remainingSeconds}s`}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.liveTag,
+              isEnding ? styles.liveTagDanger : styles.liveTagNormal,
+            ]}
+          >
+            <Text
+              style={[styles.liveTagText, isEnding && { color: "#EF4444" }]}
+            >
+              Respuesta rápida
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.timeTrack}>
+          <LinearGradient
+            colors={isEnding ? ["#EF4444", "#F59E0B"] : ["#6E7DFF", "#E85CA8"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[styles.timeFill, { width: `${progressPercent}%` }]}
+          />
+        </View>
+
         <PressableScale onPress={goToDetail}>
           <View style={styles.cardTop}>
             <View style={styles.personBlock}>
@@ -420,13 +599,18 @@ function RequestCard({
         </PressableScale>
 
         <View style={styles.cardBottom}>
-          {item.urgent ? (
+          {item.urgent || isEnding ? (
             <View style={styles.urgentBadge}>
               <Ionicons name="flame-outline" size={12} color="#EF4444" />
-              <Text style={styles.urgentText}>Urgente</Text>
+              <Text style={styles.urgentText}>
+                {isEnding ? "Por vencer" : "Urgente"}
+              </Text>
             </View>
           ) : (
-            <View />
+            <View style={styles.normalBadge}>
+              <Ionicons name="radio-outline" size={12} color="#10B981" />
+              <Text style={styles.normalText}>Activa</Text>
+            </View>
           )}
 
           <View style={styles.actionsRow}>
@@ -700,7 +884,7 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
     marginBottom: 14,
   },
@@ -709,6 +893,12 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: "900",
   },
+  subtitle: {
+    color: "#6F6D91",
+    fontSize: 11.5,
+    fontWeight: "700",
+    marginTop: 2,
+  },
   filterButton: {
     height: 34,
     paddingHorizontal: 10,
@@ -716,11 +906,45 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
+    backgroundColor: "rgba(255,255,255,0.82)",
   },
   filterButtonText: {
     color: "#5F5B7C",
     fontSize: 12,
     fontWeight: "800",
+  },
+  expiredNotice: {
+    borderRadius: 22,
+    backgroundColor: "#FFE2E2",
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    marginBottom: 12,
+  },
+  expiredNoticeText: {
+    flex: 1,
+    color: "#EF4444",
+    fontSize: 12,
+    fontWeight: "900",
+    lineHeight: 17,
+  },
+  liveNotice: {
+    borderRadius: 22,
+    backgroundColor: "rgba(255,255,255,0.78)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.96)",
+    padding: 12,
+    flexDirection: "row",
+    gap: 9,
+    marginBottom: 13,
+  },
+  liveNoticeText: {
+    flex: 1,
+    color: "#6F6D91",
+    fontSize: 11.5,
+    lineHeight: 17,
+    fontWeight: "600",
   },
   filtersRow: {
     gap: 8,
@@ -755,7 +979,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   emptyCard: {
-    minHeight: 150,
+    minHeight: 170,
     borderRadius: 28,
     backgroundColor: "rgba(255,255,255,0.9)",
     borderWidth: 1,
@@ -779,7 +1003,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   requestCard: {
-    minHeight: 126,
+    minHeight: 154,
     borderRadius: 28,
     backgroundColor: "rgba(255,255,255,0.92)",
     borderWidth: 1,
@@ -793,6 +1017,54 @@ const styles = StyleSheet.create({
       height: 9,
     },
     elevation: 4,
+  },
+  requestCardHot: {
+    borderColor: "rgba(232,92,168,0.28)",
+  },
+  liveTimerTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 8,
+  },
+  liveTimerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  liveTimerText: {
+    color: "#8B5CF6",
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  liveTag: {
+    height: 24,
+    paddingHorizontal: 9,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  liveTagNormal: {
+    backgroundColor: "#F4F3FF",
+  },
+  liveTagDanger: {
+    backgroundColor: "#FFE2E2",
+  },
+  liveTagText: {
+    color: "#8B5CF6",
+    fontSize: 9.5,
+    fontWeight: "900",
+  },
+  timeTrack: {
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: "#EEEAF7",
+    overflow: "hidden",
+    marginBottom: 13,
+  },
+  timeFill: {
+    height: "100%",
+    borderRadius: 999,
   },
   cardTop: {
     flexDirection: "row",
@@ -899,6 +1171,20 @@ const styles = StyleSheet.create({
   },
   urgentText: {
     color: "#EF4444",
+    fontSize: 10.5,
+    fontWeight: "900",
+  },
+  normalBadge: {
+    height: 28,
+    paddingHorizontal: 11,
+    borderRadius: 14,
+    backgroundColor: "#DDF8EA",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  normalText: {
+    color: "#10B981",
     fontSize: 10.5,
     fontWeight: "900",
   },
